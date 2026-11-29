@@ -1,4 +1,4 @@
-<?php // phpcs:ignore
+<?php
 /**
  * Initialization Action.
  *
@@ -21,7 +21,6 @@ class Init {
     public function __construct() {
         $this->required();
         add_action('admin_enqueue_scripts', [$this, 'admin_scripts_callback']);
-        add_action('wp_enqueue_scripts', [$this, 'forntend_scripts_callback']);
         add_action('activated_plugin', [$this, 'activation_redirect']);
         add_action('rest_api_init', [$this, 'register_query_options_route']);
     }
@@ -125,19 +124,19 @@ class Init {
                     'search' => $search,
                 ];
                 $terms = get_terms($args);
+                if (is_wp_error($terms)) {
+                    return $terms;
+                }
                 if ($include) {
                     $selected_terms = get_terms([
                         'taxonomy' => $taxonomies[$type],
                         'hide_empty' => false,
                         'include' => $include,
                     ]);
-                    $terms = array_merge(
-                        is_wp_error($terms) ? [] : $terms,
-                        is_wp_error($selected_terms) ? [] : $selected_terms,
-                    );
-                }
-                if (is_wp_error($terms)) {
-                    return [];
+                    if (is_wp_error($selected_terms)) {
+                        return $selected_terms;
+                    }
+                    $terms = array_merge($terms, $selected_terms);
                 }
                 $options = [];
                 foreach ($terms as $term) {
@@ -169,88 +168,42 @@ class Init {
     }
 
     /**
-     * Only Frontend CSS and JS Scripts
-     *
-     * @since v.1.0.0
-     * @return void
-     */
-    public function forntend_scripts_callback() {
-        wp_enqueue_style(
-            'prta-frontend-style',
-            PRTA_URL . 'assets/css/frontend.css',
-            [],
-            filemtime(PRTA_PATH . 'assets/css/frontend.css'),
-        );
-        wp_enqueue_script(
-            'prta-frontend-script',
-            PRTA_URL . 'assets/js/frontend.js',
-            [],
-            filemtime(PRTA_PATH . 'assets/js/frontend.js'),
-            true,
-        );
-        if (function_exists('get_woocommerce_currency_symbol')) {
-            wp_localize_script('prta-frontend-script', 'prtaPriceFormat', [
-                'symbol' => html_entity_decode(
-                    get_woocommerce_currency_symbol(),
-                    ENT_QUOTES,
-                    'UTF-8',
-                ),
-                'decimals' => wc_get_price_decimals(),
-                'decimalSeparator' => wc_get_price_decimal_separator(),
-                'thousandSeparator' => wc_get_price_thousand_separator(),
-                'position' => get_option('woocommerce_currency_pos', 'left'),
-            ]);
-        }
-    }
-
-    /**
      * Only Backend CSS and JS Scripts
      *
      * @since v.1.0.0
      * @return void
      */
-    public function admin_scripts_callback() {
-        global $pagenow;
-        $page =
-            isset($_GET['page']) && is_string($_GET['page'])
-                ? sanitize_text_field(wp_unslash($_GET['page']))
-                : ''; //phpcs:ignore
-
-        if ('edit.php' === $pagenow) {
-            if (
-                'prta-dashboard' === $page &&
-                current_user_can('manage_options')
-            ) {
-                wp_enqueue_style(
-                    'prta-editor-css',
-                    PRTA_URL . 'assets/css/backend.css',
-                    [],
-                    md5_file(PRTA_PATH . 'assets/css/backend.css'),
-                );
-                wp_enqueue_style(
-                    'prta-blocks-css',
-                    PRTA_URL . 'assets/css/frontend.css',
-                    [],
-                    PRTA_VER,
-                );
-                wp_enqueue_script(
-                    'prta-editor-script',
-                    PRTA_URL . 'assets/js/backend.js',
-                    ['wp-api-fetch', 'wp-components', 'wp-element', 'wp-i18n'],
-                    md5_file(PRTA_PATH . 'assets/js/backend.js'),
-                    true,
-                );
-                wp_localize_script('prta-editor-script', 'localize', [
-                    'url' => PRTA_URL,
-                    'version' => PRTA_VER,
-                ]);
-                wp_enqueue_style('wp-components');
-                wp_set_script_translations(
-                    'prta-editor-script',
-                    'well-product-table',
-                    PRTA_PATH . 'languages/',
-                );
-            }
+    public function admin_scripts_callback($hook_suffix) {
+        if (
+            $hook_suffix === get_plugin_page_hookname(
+                'prta-dashboard',
+                'edit.php?post_type=product',
+            ) &&
+            current_user_can('manage_options')
+        ) {
+            wp_enqueue_style(
+                'prta-editor-css',
+                PRTA_URL . 'assets/css/backend.css',
+                [],
+                md5_file(PRTA_PATH . 'assets/css/backend.css'),
+            );
+            wp_enqueue_script(
+                'prta-editor-script',
+                PRTA_URL . 'assets/js/backend.js',
+                ['wp-api-fetch', 'wp-i18n'],
+                md5_file(PRTA_PATH . 'assets/js/backend.js'),
+                true,
+            );
+            wp_localize_script('prta-editor-script', 'localize', [
+                'url' => PRTA_URL,
+                'version' => PRTA_VER,
+            ]);
+            wp_enqueue_style('wp-components');
+            wp_set_script_translations(
+                'prta-editor-script',
+                'well-product-table',
+                PRTA_PATH . 'languages/',
+            );
         }
     }
 
@@ -262,23 +215,24 @@ class Init {
      */
     public function activation_redirect($plugin) {
         if (PRTA_BASE === $plugin && current_user_can('activate_plugins')) {
+            // WordPress authorizes activation before firing activated_plugin.
+            $action = isset($_POST['action']) && is_string($_POST['action'])
+                ? sanitize_key(wp_unslash($_POST['action'])) // phpcs:ignore WordPress.Security.NonceVerification.Missing
+                : '';
             if (
                 wp_doing_ajax() ||
                 is_network_admin() ||
-                isset($_GET['activate-multi']) ||
-                (isset($_POST['action']) &&
-                    'activate-selected' == $_POST['action'])
+                isset($_GET['activate-multi']) || // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core already authorized activation.
+                'activate-selected' === $action
             ) {
-                // phpcs:ignore
                 return;
             }
-            exit(
-                wp_safe_redirect(
-                    admin_url(
-                        'edit.php?post_type=product&page=prta-dashboard#dashboard',
-                    ),
-                )
-            ); // phpcs:ignore
+            wp_safe_redirect(
+                admin_url(
+                    'edit.php?post_type=product&page=prta-dashboard#dashboard',
+                ),
+            );
+            exit;
         }
     }
 }

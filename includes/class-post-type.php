@@ -1,4 +1,4 @@
-<?php // phpcs:ignore
+<?php
 /**
  * PostType Action.
  *
@@ -38,7 +38,7 @@ class PostType {
     public function restrict_table_rest_access($result, $server, $request) {
         if (
             preg_match(
-                '#^/wp/v2/adpro_option(?:/|$)#',
+                '#^/wp/v2/adpro_option(?:/|$)#i',
                 $request->get_route(),
             ) &&
             !current_user_can('manage_options')
@@ -67,8 +67,7 @@ class PostType {
         $settings = json_decode($post->post_content, true);
         if (
             !is_array($settings) ||
-            (!empty($settings) &&
-                array_keys($settings) === range(0, count($settings) - 1))
+            '{' !== substr(ltrim($post->post_content), 0, 1)
         ) {
             return new \WP_Error(
                 'prta_invalid_table',
@@ -137,7 +136,11 @@ class PostType {
             }
         }
         foreach (
-            ['productsPerPage' => [1, 1000], 'descriptionLength' => [0, 10000]]
+            [
+                'productsPerPage' => [1, 1000],
+                'descriptionLength' => [0, 10000],
+                'titleLength' => [0, 10000],
+            ]
             as $key => $bounds
         ) {
             if (isset($settings[$key])) {
@@ -187,9 +190,10 @@ class PostType {
                 }
                 foreach ($settings[$key] as $id) {
                     if (
-                        !is_scalar($id) ||
+                        (!is_int($id) && !is_string($id)) ||
                         !ctype_digit((string) $id) ||
-                        (int) $id < 1
+                        (int) $id < 1 ||
+                        (string) (int) $id !== ltrim((string) $id, '0')
                     ) {
                         return new \WP_Error(
                             'prta_invalid_ids',

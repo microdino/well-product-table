@@ -4,22 +4,26 @@ import {
 	Button,
 	Card,
 	CardBody,
+	CardFooter,
 	CheckboxControl,
-	Notice,
+	Modal,
 	SelectControl,
+	Snackbar,
 	Spinner,
 	TextControl,
 	ToggleControl,
 	__experimentalHeading as Heading,
+	__experimentalHStack as HStack,
 	__experimentalNumberControl as NumberControl,
 	__experimentalText as Text,
 } from '@wordpress/components';
+import useSaveShortcut from './useSaveShortcut';
 
 const SettingsSection = ( { title, description, children } ) => (
 	<section className="prta-editor-section">
 		<div className="prta-editor-section-heading">
 			<Heading level={ 3 }>{ title }</Heading>
-			<Text variant="muted">{ description }</Text>
+			{ description && <Text variant="muted">{ description }</Text> }
 		</div>
 		<div className="prta-editor-fields">{ children }</div>
 	</section>
@@ -31,6 +35,7 @@ const Settings = () => {
 	const [ ready, setReady ] = useState( false );
 	const [ saving, setSaving ] = useState( false );
 	const [ notice, setNotice ] = useState( null );
+	const [ confirmDataRemoval, setConfirmDataRemoval ] = useState( false );
 	useEffect( () => {
 		wp.apiFetch( { path: '/prta/v1/settings' } )
 			.then( ( saved ) => {
@@ -38,7 +43,15 @@ const Settings = () => {
 				setReady( true );
 			} )
 			.catch( ( error ) =>
-				setNotice( { status: 'error', message: error.message } )
+				setNotice( {
+					status: 'error',
+					message:
+						error?.message ||
+						__(
+							'Unable to load settings. Reload the page to try again.',
+							'well-product-table'
+						),
+				} )
 			)
 			.finally( () => setLoading( false ) );
 	}, [] );
@@ -59,7 +72,12 @@ const Settings = () => {
 				message: __( 'Settings saved.', 'well-product-table' ),
 			} );
 		} catch ( error ) {
-			setNotice( { status: 'error', message: error.message } );
+			setNotice( {
+				status: 'error',
+				message:
+					error?.message ||
+					__( 'Unable to save settings.', 'well-product-table' ),
+			} );
 		} finally {
 			setSaving( false );
 		}
@@ -72,26 +90,24 @@ const Settings = () => {
 			onChange={ ( value ) => set( key, value ) }
 		/>
 	);
-	const saveButton = (
-		<Button
-			icon="saved"
-			variant="primary"
-			isBusy={ saving }
-			onClick={ saveSettings }
-		>
-			{ __( 'Save Settings', 'well-product-table' ) }
-		</Button>
-	);
+	const canSave = ready && ! loading;
+	useSaveShortcut( saveSettings, canSave, saving || confirmDataRemoval );
 	return (
-		<Card style={ { margin: '20px 20px 20px 0' } }>
+		<Card
+			className="prta-editor-card"
+			style={ { margin: '20px 20px 20px 0' } }
+		>
 			<CardBody>
 				{ notice && (
-					<Notice
-						status={ notice.status }
-						onRemove={ () => setNotice( null ) }
-					>
-						{ notice.message }
-					</Notice>
+					<div className="prta-admin-snackbar">
+						<Snackbar
+							className={ `adpro-snackbar is-${ notice.status }` }
+							explicitDismiss={ notice.status === 'error' }
+							onRemove={ () => setNotice( null ) }
+						>
+							{ notice.message }
+						</Snackbar>
+					</div>
 				) }
 				{ loading && <Spinner /> }
 				<fieldset
@@ -99,10 +115,7 @@ const Settings = () => {
 					style={ { border: 0, margin: 0, padding: 0, minWidth: 0 } }
 				>
 					<SettingsSection
-						title={ __(
-							'Add to Cart Settings',
-							'well-product-table'
-						) }
+						title={ __( 'Add to Cart', 'well-product-table' ) }
 						description={ __(
 							'Customize purchase controls for shortcode and shop page tables.',
 							'well-product-table'
@@ -161,7 +174,7 @@ const Settings = () => {
 								'Position of the button for adding selected products.',
 								'well-product-table'
 							) }
-							value={ settings.addToCartLocation ?? 'above' }
+							value={ settings.addToCartLocation ?? 'below' }
 							onChange={ ( v ) => set( 'addToCartLocation', v ) }
 							options={ [
 								{
@@ -187,50 +200,28 @@ const Settings = () => {
 								},
 							] }
 						/>
-						{ toggle(
-							'selectAllProducts',
-							__(
-								'Select all products in the table header',
-								'well-product-table'
-							)
-						) }
 					</SettingsSection>
 					<SettingsSection
-						title={ __(
-							'Table Content Settings',
-							'well-product-table'
-						) }
+						title={ __( 'Table Content', 'well-product-table' ) }
 						description={ __(
 							'Control table headings, product visibility, and content defaults.',
 							'well-product-table'
 						) }
 					>
-						<NumberControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Description Length (Words)',
-								'well-product-table'
-							) }
-							help={ __(
-								'Default for new tables and tables without a saved description length. Individual table settings take precedence.',
-								'well-product-table'
-							) }
-							value={ settings.descriptionLength ?? 15 }
-							min={ 0 }
-							onChange={ ( v ) => set( 'descriptionLength', v ) }
-						/>
-						{ toggle(
-							'stickyHeader',
-							__( 'Show sticky header', 'well-product-table' )
-						) }
 						{ toggle(
 							'hideTableHeading',
 							__( 'Hide table heading', 'well-product-table' )
 						) }
 						{ toggle(
+							'stickyHeader',
+							__( 'Show sticky header', 'well-product-table' )
+						) }
+						{ toggle(
 							'showTableFooter',
-							__( 'Show table footer', 'well-product-table' )
+							__(
+								'Show table heading in bottom',
+								'well-product-table'
+							)
 						) }
 						{ toggle(
 							'showHiddenProducts',
@@ -239,57 +230,129 @@ const Settings = () => {
 						{ toggle(
 							'selectAllProducts',
 							__(
-								'Select all products in the table header',
+								'Select all products form the table header',
 								'well-product-table'
 							)
 						) }
-					</SettingsSection>
-					<SettingsSection
-						title={ __( 'Other Settings', 'well-product-table' ) }
-						description={ __(
-							'Set pagination defaults, search, caching, and uninstall behavior.',
-							'well-product-table'
-						) }
-					>
-						<NumberControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Products per page',
-								'well-product-table'
-							) }
-							help={ __(
-								'Default for new tables and tables without a saved page size. Individual table settings take precedence.',
-								'well-product-table'
-							) }
-							value={ settings.productsPerPage ?? 20 }
-							min={ 1 }
-							onChange={ ( v ) => set( 'productsPerPage', v ) }
-						/>
 						{ toggle(
 							'showSearchBox',
 							__(
-								'Search box in table header',
+								'Show Search box in table',
 								'well-product-table'
 							)
 						) }
-						<CheckboxControl
+						<SelectControl
+							__next40pxDefaultSize
 							__nextHasNoMarginBottom
 							label={ __(
-								'Permanently delete all Well Product Table settings and data when deleting the plugin',
+								'Pagination type',
 								'well-product-table'
 							) }
-							help={ __(
-								'Unchecked by default. Applies only when the plugin is deleted, not when it is deactivated.',
-								'well-product-table'
-							) }
-							checked={ Boolean(
-								settings.deleteDataOnUninstall
-							) }
-							onChange={ ( v ) =>
-								set( 'deleteDataOnUninstall', v )
+							value={ settings.paginationType ?? 'default' }
+							options={ [
+								{
+									value: 'default',
+									label: __(
+										'Default Pagination',
+										'well-product-table'
+									),
+								},
+								{
+									value: 'infinite',
+									label: __(
+										'Infinite Scroll',
+										'well-product-table'
+									),
+								},
+							] }
+							onChange={ ( value ) =>
+								set( 'paginationType', value )
 							}
 						/>
+						<SelectControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __( 'Date format', 'well-product-table' ) }
+							value={ settings.dateFormat ?? 'default' }
+							onChange={ ( value ) => set( 'dateFormat', value ) }
+							options={ [
+								{
+									label: __(
+										'WooCommerce default',
+										'well-product-table'
+									),
+									value: 'default',
+								},
+								{
+									label: __( 'Custom', 'well-product-table' ),
+									value: 'custom',
+								},
+							] }
+						/>
+						{ settings.dateFormat === 'custom' && (
+							<TextControl
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+								label={ __(
+									'Custom date format',
+									'well-product-table'
+								) }
+								value={ settings.customDateFormat ?? 'Y-m-d' }
+								onChange={ ( value ) =>
+									set( 'customDateFormat', value )
+								}
+								help={
+									<>
+										{ __(
+											'Enter a PHP date format such as Y-m-d.',
+											'well-product-table'
+										) }{ ' ' }
+										<a
+											href="https://www.php.net/manual/en/datetime.format.php"
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											{ __(
+												'PHP date format reference',
+												'well-product-table'
+											) }
+										</a>
+									</>
+								}
+							/>
+						) }
+						<TextControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __(
+								'Empty results heading',
+								'well-product-table'
+							) }
+							value={ settings.emptyResultsHeading ?? '' }
+							onChange={ ( value ) =>
+								set( 'emptyResultsHeading', value )
+							}
+						/>
+						<TextControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __(
+								'Empty results message',
+								'well-product-table'
+							) }
+							value={ settings.emptyResultsMessage ?? '' }
+							onChange={ ( value ) =>
+								set( 'emptyResultsMessage', value )
+							}
+						/>
+					</SettingsSection>
+					<SettingsSection
+						title={ __( 'Caching', 'well-product-table' ) }
+						description={ __(
+							'Configure caching.',
+							'well-product-table'
+						) }
+					>
 						{ toggle(
 							'enableCaching',
 							__( 'Enable Caching', 'well-product-table' )
@@ -307,13 +370,79 @@ const Settings = () => {
 							onChange={ ( v ) => set( 'cacheDuration', v ) }
 						/>
 					</SettingsSection>
-					<div className="prta-settings-actions">
-						<div className="prta-editor-actions">
-							{ saveButton }
-						</div>
-					</div>
+					<SettingsSection
+						title={ __( 'Data Remove', 'well-product-table' ) }
+					>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Permanently delete all Well Product Table settings and data when deleting the plugin',
+								'well-product-table'
+							) }
+							help={ __(
+								'Unchecked by default. Applies only when the plugin is deleted, not when it is deactivated.',
+								'well-product-table'
+							) }
+							checked={ Boolean(
+								settings.deleteDataOnUninstall
+							) }
+							onChange={ ( checked ) => {
+								if ( checked ) {
+									setConfirmDataRemoval( true );
+								} else {
+									set( 'deleteDataOnUninstall', false );
+								}
+							} }
+						/>
+					</SettingsSection>
 				</fieldset>
 			</CardBody>
+			<CardFooter className="prta-editor-save-bar">
+				<Button
+					icon="saved"
+					variant="primary"
+					isBusy={ saving }
+					disabled={ ! canSave || saving }
+					onClick={ saveSettings }
+				>
+					{ __( 'Save Settings', 'well-product-table' ) }
+				</Button>
+			</CardFooter>
+			{ confirmDataRemoval && (
+				<Modal
+					role="alertdialog"
+					title={ __( 'Enable data removal?', 'well-product-table' ) }
+					size="small"
+					onRequestClose={ () => setConfirmDataRemoval( false ) }
+				>
+					<p>
+						{ __(
+							'If you save this setting and later delete the plugin in WordPress, all saved product tables and plugin settings will be permanently deleted.',
+							'well-product-table'
+						) }
+					</p>
+					<HStack justify="flex-end" spacing={ 2 }>
+						<Button
+							onClick={ () => setConfirmDataRemoval( false ) }
+						>
+							{ __( 'Cancel', 'well-product-table' ) }
+						</Button>
+						<Button
+							variant="primary"
+							isDestructive
+							onClick={ () => {
+								set( 'deleteDataOnUninstall', true );
+								setConfirmDataRemoval( false );
+							} }
+						>
+							{ __(
+								'Enable data removal',
+								'well-product-table'
+							) }
+						</Button>
+					</HStack>
+				</Modal>
+			) }
 		</Card>
 	);
 };

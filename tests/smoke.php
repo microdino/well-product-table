@@ -1,6 +1,9 @@
 <?php
 /** Run with `php tests/smoke.php`; WordPress and WooCommerce are stubbed. */
 define('ABSPATH', __DIR__);
+define('PRTA_PATH', dirname(__DIR__) . '/');
+define('PRTA_URL', 'https://example.test/well-product-table/');
+define('PRTA_VER', '1.0.0');
 $routes = [];
 $options = [];
 $posts = [];
@@ -8,6 +11,26 @@ $last_query = [];
 $transients = [];
 $query_count = 0;
 function add_action() {}
+function do_action($hook) {
+    $GLOBALS['actions'][] = $hook;
+}
+function wp_enqueue_style($handle) {
+    $GLOBALS['styles'][] = $handle;
+}
+function wp_enqueue_script($handle) {
+    $GLOBALS['scripts'][] = $handle;
+}
+function wp_localize_script() {}
+function wp_set_script_translations() {}
+function get_plugin_page_hookname($page) {
+    return 'product_page_' . $page;
+}
+function nocache_headers() {
+    $GLOBALS['nocache_called'] = true;
+}
+function wpfc_exclude_current_page() {
+    $GLOBALS['wpfc_excluded'] = true;
+}
 function add_filter() {}
 function remove_filter() {}
 function add_shortcode() {}
@@ -15,7 +38,7 @@ function register_rest_route($namespace, $path, $route) {
     $GLOBALS['routes'][$namespace . $path] = $route;
 }
 function current_user_can() {
-    return true;
+    return $GLOBALS['can_manage_options'] ?? true;
 }
 function __($text) {
     return $text;
@@ -45,13 +68,18 @@ function get_option($name, $default = false) {
     return $GLOBALS['options'][$name] ?? $default;
 }
 function update_option($name, $value) {
+    if (!empty($GLOBALS['fail_options_write'])) {
+        return false;
+    }
     $GLOBALS['options'][$name] = $value;
+    return true;
 }
 function get_transient($name) {
     return $GLOBALS['transients'][$name] ?? false;
 }
-function set_transient($name, $value) {
+function set_transient($name, $value, $duration) {
     $GLOBALS['transients'][$name] = $value;
+    $GLOBALS['transient_durations'][$name] = $duration;
 }
 function get_current_user_id() {
     return 1;
@@ -104,6 +132,18 @@ function wp_unique_id($prefix) {
 function wp_nonce_field() {
     echo '<input type="hidden" name="prta_cart_nonce" value="test">';
 }
+function wp_verify_nonce($nonce, $action) {
+    $GLOBALS['checked_nonce'] = [$nonce, $action];
+    return false;
+}
+function WC() {
+    return new class {
+        public $session = null;
+        public function __get($name) {
+            throw new RuntimeException('Rejected cart requests must not access the cart');
+        }
+    };
+}
 function remove_query_arg() {
     return '/shop/';
 }
@@ -141,7 +181,26 @@ function wc_price($value) {
 function wc_get_products($query) {
     $GLOBALS['last_query'] = $query;
     ++$GLOBALS['query_count'];
-    return (object) ['products' => [], 'total' => 0, 'max_num_pages' => 0];
+    if (!empty($GLOBALS['fail_product_query'])) {
+        throw new RuntimeException('Simulated WooCommerce query failure');
+    }
+    $products = $GLOBALS['query_products'] ?? [];
+    return (object) [
+        'products' => $products,
+        'total' => count($products),
+        'max_num_pages' => $products ? 1 : 0,
+    ];
+}
+function wc_get_price_to_display($product) {
+    ++$GLOBALS['price_reads'];
+    return 4.25;
+}
+function wc_get_logger() {
+    return new class {
+        public function error($message, $context) {
+            $GLOBALS['logged_errors'][] = $context['source'];
+        }
+    };
 }
 function wc_get_product() {
     return null;
@@ -210,6 +269,12 @@ check(
     $saved['productsPerPage'] === 25 && !$saved['showSearchBox'],
     'Settings save',
 );
+$fail_options_write = true;
+check(
+    is_wp_error($settings_route['callback'](new TestRequest('POST', ['productsPerPage' => 26]))),
+    'Settings write failures return an error',
+);
+$fail_options_write = false;
 foreach (
     [
         ['productsPerPage' => 0],
@@ -229,7 +294,9 @@ check(
     get_option('prta_cart_settings')['productsPerPage'] === 25,
     'Invalid settings modified saved settings',
 );
-$settings_route['callback'](new TestRequest('POST', ['enableCaching' => true]));
+$settings_route['callback'](
+    new TestRequest('POST', ['enableCaching' => true, 'cacheDuration' => 2]),
+);
 PRTA\Includes\CartSettings::query_products(
     ['orderby' => 'date', 'limit' => 10],
     [],
@@ -244,11 +311,38 @@ PRTA\Includes\CartSettings::query_products(
     ['different-filter'],
 );
 check($query_count === 2, 'Filter context reused another cache entry');
+check(
+    array_values($transient_durations) === [7200, 7200],
+    'Product query transients use the configured duration in hours',
+);
+$first_cache_key = array_key_first($transients);
+$transients[$first_cache_key]['ids'] = [999];
+PRTA\Includes\CartSettings::query_products(
+    ['orderby' => 'date', 'limit' => 10],
+    [],
+);
+check($query_count === 3, 'Missing cached products trigger a fresh query');
 $settings_route['callback'](
     new TestRequest('POST', ['enableCaching' => false]),
 );
 
 $post_type = new PRTA\Includes\PostType();
+$table_request = new class {
+    public function get_route() {
+        return '/wp/v2/Adpro_Option';
+    }
+};
+$can_manage_options = false;
+check(
+    is_wp_error($post_type->restrict_table_rest_access(null, null, $table_request)),
+    'Table REST access requires capability regardless of route case',
+);
+check(!$settings_route['permission_callback'](), 'Settings require capability');
+$can_manage_options = true;
+check(
+    null === $post_type->restrict_table_rest_access(null, null, $table_request),
+    'Authorized table REST request is passed to WordPress',
+);
 $post = (object) [
     'post_content' => json_encode([
         'columns' => [['value' => 'name', 'label' => '<b>Name</b>']],
@@ -267,9 +361,13 @@ check($clean->post_title === 'Table', 'Table title sanitation');
 foreach (
     [
         '{',
+        '[]',
         '{"columns":[]}',
         '{"productsPerPage":0}',
         '{"queryProducts":["bad"]}',
+        '{"queryProducts":[true]}',
+        '{"queryProducts":[1.0]}',
+        '{"queryProducts":["999999999999999999999999"]}',
         '{"sortBy":"unsafe"}',
     ]
     as $invalid
@@ -286,6 +384,18 @@ foreach (
 }
 
 $shortcode = new PRTA\Includes\Shortcode();
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST = ['prta_cart_action' => 'add'];
+$shortcode->handle_add_to_cart();
+check(!isset($checked_nonce), 'Missing cart nonce is rejected before verification');
+$_POST['prta_cart_nonce'] = 'invalid';
+$shortcode->handle_add_to_cart();
+check(
+    $checked_nonce === ['invalid', 'woocommerce_prta_add_to_cart'],
+    'Cart nonce action uses the WooCommerce session namespace',
+);
+$_POST = [];
+unset($_SERVER['REQUEST_METHOD']);
 check(
     strpos($shortcode->register_shortcode_callback([]), 'ID is required') !==
         false,
@@ -298,13 +408,44 @@ check(
     ) !== false,
     'Missing table post',
 );
+check(empty($styles) && empty($scripts) && !defined('DONOTCACHEPAGE'), 'Missing tables leave assets and page caching alone');
 $posts[7] = (object) [
     'post_type' => 'adpro_option',
     'post_status' => 'publish',
     'post_content' => '{"columns":[],"productsPerPage":10}',
 ];
-$_GET = ['prta_7_limit' => '99999', 'prta_7_search' => 'ignored'];
+$wp = (object) ['public_query_vars' => ['page_id']];
+$_GET = [
+    'prta_7_limit' => '99999',
+    'prta_7_search' => 'ignored',
+    'prta_8_search' => 'other table',
+    'page_id' => '12',
+    'unrelated' => 'discard',
+];
 $html = $shortcode->register_shortcode_callback(['id' => 7]);
+check(
+    $styles === ['prta-frontend-style'] && $scripts === ['prta-frontend-script'] &&
+        DONOTCACHEPAGE && $nocache_called && $wpfc_excluded &&
+        in_array('litespeed_control_set_nocache', $actions, true),
+    'Table rendering loads scoped assets and signals page-cache exclusions',
+);
+$fail_product_query = true;
+$options['prta_cart_settings']['enableCaching'] = false;
+$failure_html = $shortcode->register_shortcode_callback(['id' => 7]);
+$fail_product_query = false;
+check(
+    strpos($failure_html, 'The product table could not be loaded.') !== false &&
+        strpos($failure_html, 'Simulated WooCommerce query failure') === false &&
+        $logged_errors === ['well-product-table'] &&
+        count($styles) === 1 && count($scripts) === 1,
+    'Query failures are logged without exposing internal details or re-enqueueing assets',
+);
+check(
+    strpos($html, 'name="page_id" value="12"') !== false &&
+        strpos($html, 'name="prta_8_search" value="other table"') !== false &&
+        strpos($html, 'name="unrelated"') === false,
+    'GET forms preserve scoped table and routing parameters',
+);
 check(strpos($html, 'No products found') !== false, 'Empty results message');
 check(
     strpos($html, '<thead class="prta-sr-only">') !== false &&
@@ -368,7 +509,41 @@ $document = new DOMDocument();
 $xpath = new DOMXPath($document);
 check(
     $xpath->query('//input[@type="search"][@id]')->length === 1 &&
-        $xpath->query('//label[@for="prta-7-1-search"]')->length === 1,
+        $xpath->query('//label[@for="prta-7-1-search"]')->length === 1 &&
+        $xpath->query('//input[@id="prta-7-1-search"][@aria-describedby="prta-7-1-filter-hint"]')->length === 1 &&
+        $xpath->query('//*[@id="prta-7-1-filter-hint"]')->length === 1,
     'Search input label',
+);
+require __DIR__ . '/../includes/class-init.php';
+$init = (new ReflectionClass(PRTA\Includes\Init::class))->newInstanceWithoutConstructor();
+$styles = [];
+$scripts = [];
+$init->admin_scripts_callback('dashboard');
+$can_manage_options = false;
+$init->admin_scripts_callback('product_page_prta-dashboard');
+check(!$styles && !$scripts, 'Admin assets require the correct screen and capability');
+$can_manage_options = true;
+$init->admin_scripts_callback('product_page_prta-dashboard');
+check(
+    $styles === ['prta-editor-css', 'wp-components'] &&
+        $scripts === ['prta-editor-script'],
+    'Authorized table admin loads its own editor assets',
+);
+$posts[8] = (object) [
+    'post_type' => 'adpro_option',
+    'post_status' => 'publish',
+    'post_content' => '{"columns":["total"]}',
+];
+$query_products = [new class {
+    public function get_id() { return 8; }
+    public function is_type($type) { return false; }
+}];
+$price_reads = 0;
+$html = $shortcode->register_shortcode_callback(['id' => 8]);
+check(
+    $price_reads === 1 &&
+        strpos($html, '<tr data-price="4.25">') !== false &&
+        strpos($html, '<span class="prta-line-total" data-price="4.25">$4.25</span>') !== false,
+    'Product row and total cell share one display-price lookup',
 );
 echo "Smoke tests passed: settings, invalid input, table save, missing table, empty results, labels, responsive and focus rules, feature interactions.\n";

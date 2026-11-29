@@ -4,8 +4,12 @@ import {
 	Button,
 	Card,
 	CardBody,
+	CardFooter,
 	CheckboxControl,
+	ClipboardButton,
+	DropdownMenu,
 	FormTokenField,
+	Notice,
 	RadioControl,
 	Snackbar,
 	SelectControl,
@@ -16,6 +20,7 @@ import {
 	__experimentalNumberControl as NumberControl,
 	__experimentalText as Text,
 } from '@wordpress/components';
+import useSaveShortcut from './useSaveShortcut';
 
 const API_PATH = '/wp/v2/adpro_option';
 const COLUMN_OPTIONS = [
@@ -67,8 +72,8 @@ const normalizeItems = ( value, options ) => {
 	const normalized = Array.isArray( value )
 		? value
 		: typeof value === 'string'
-		? value.split( ',' ).filter( Boolean )
-		: [];
+			? value.split( ',' ).filter( Boolean )
+			: [];
 	return normalized.map( ( item ) => {
 		const current =
 			typeof item === 'string' ? { value: item.trim() } : item;
@@ -108,12 +113,14 @@ const defaults = {
 	sortBy: 'default',
 	sortDirection: 'automatic',
 	descriptionLength: 15,
+	titleLength: 10,
 };
 
 const QueryPicker = ( { label, type, value = [], onChange } ) => {
 	const [ search, setSearch ] = useState( '' );
 	const [ options, setOptions ] = useState( [] );
 	const [ labels, setLabels ] = useState( {} );
+	const [ failed, setFailed ] = useState( false );
 	useEffect( () => {
 		let active = true;
 		const timer = setTimeout( async () => {
@@ -124,6 +131,7 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 					) }&include=${ value.join( ',' ) }`,
 				} );
 				if ( active ) {
+					setFailed( false );
 					setOptions( results );
 					setLabels( ( current ) => ( {
 						...current,
@@ -135,9 +143,10 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 						),
 					} ) );
 				}
-			} catch ( error ) {
+			} catch {
 				if ( active ) {
 					setOptions( [] );
+					setFailed( true );
 				}
 			}
 		}, 200 );
@@ -152,58 +161,78 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 		return Number( text.match( /\(#(\d+)\)$/ )?.[ 1 ] || 0 );
 	};
 	return (
-		<FormTokenField
-			label={ label }
-			placeholder={
-				type === 'products'
-					? __( 'Search and select products…', 'well-product-table' )
-					: type === 'categories'
-					? __(
-							'Search and select categories…',
-							'well-product-table'
-					  )
-					: type === 'tags'
-					? __( 'Search and select tags…', 'well-product-table' )
-					: __( 'Search and select brands…', 'well-product-table' )
-			}
-			value={ value.map( tokenFor ) }
-			suggestions={ options
-				.filter( ( option ) => ! value.includes( option.value ) )
-				.map( ( option ) => tokenFor( option.value ) ) }
-			onInputChange={ setSearch }
-			onChange={ ( tokens ) =>
-				onChange( [
-					...new Set(
-						tokens
-							.map( tokenId )
-							.filter(
-								( id ) =>
-									value.includes( id ) ||
-									options.some(
-										( option ) => option.value === id
-									)
+		<div>
+			<FormTokenField
+				label={ label }
+				placeholder={
+					type === 'products'
+						? __(
+								'Search and select products…',
+								'well-product-table'
 							)
-					),
-				] )
-			}
-			__experimentalValidateInput={ ( token ) => {
-				const id = tokenId( token );
-				return (
-					value.includes( id ) ||
-					options.some( ( option ) => option.value === id )
-				);
-			} }
-			__experimentalShowHowTo={ false }
-			__experimentalAutoSelectFirstMatch
-			__next40pxDefaultSize
-			__nextHasNoMarginBottom
-		/>
+						: type === 'categories'
+							? __(
+									'Search and select categories…',
+									'well-product-table'
+								)
+							: type === 'tags'
+								? __(
+										'Search and select tags…',
+										'well-product-table'
+									)
+								: __(
+										'Search and select brands…',
+										'well-product-table'
+									)
+				}
+				value={ value.map( tokenFor ) }
+				suggestions={ options
+					.filter( ( option ) => ! value.includes( option.value ) )
+					.map( ( option ) => tokenFor( option.value ) ) }
+				onInputChange={ setSearch }
+				onChange={ ( tokens ) =>
+					onChange( [
+						...new Set(
+							tokens
+								.map( tokenId )
+								.filter(
+									( id ) =>
+										value.includes( id ) ||
+										options.some(
+											( option ) => option.value === id
+										)
+								)
+						),
+					] )
+				}
+				__experimentalValidateInput={ ( token ) => {
+					const id = tokenId( token );
+					return (
+						value.includes( id ) ||
+						options.some( ( option ) => option.value === id )
+					);
+				} }
+				__experimentalShowHowTo={ false }
+				__experimentalAutoSelectFirstMatch
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+			/>
+			{ failed && (
+				<Notice status="error" isDismissible={ false }>
+					{ __(
+						'Options could not be loaded. Change the search text to try again.',
+						'well-product-table'
+					) }
+				</Notice>
+			) }
+		</div>
 	);
 };
 
 const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 	const [ selected, setSelected ] = useState( '' );
 	const [ dragged, setDragged ] = useState( null );
+	const [ orderAnnouncement, setOrderAnnouncement ] = useState( '' );
 	const add = () => {
 		if ( ! selected || items.some( ( item ) => item.value === selected ) ) {
 			return;
@@ -211,24 +240,34 @@ const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 		onChange( [ ...items, makeItem( selected, options ) ] );
 		setSelected( '' );
 	};
-	const move = ( target ) => {
-		if ( dragged === null || dragged === target ) {
+	const move = ( from, target ) => {
+		if (
+			from === null ||
+			from === target ||
+			target < 0 ||
+			target >= items.length
+		) {
 			return;
 		}
 		const next = [ ...items ];
-		const [ item ] = next.splice( dragged, 1 );
+		const [ item ] = next.splice( from, 1 );
 		next.splice( target, 0, item );
 		onChange( next );
-		setDragged( target );
 	};
-	const moveBy = ( index, direction ) => {
-		const target = index + direction;
-		if ( target < 0 || target >= items.length ) {
-			return;
-		}
-		const next = [ ...items ];
-		[ next[ index ], next[ target ] ] = [ next[ target ], next[ index ] ];
-		onChange( next );
+	const moveWithKeyboard = ( item, index, target ) => {
+		move( index, target );
+		setOrderAnnouncement(
+			sprintf(
+				/* translators: 1: field name, 2: new position, 3: number of fields. */
+				__(
+					'%1$s moved to position %2$d of %3$d.',
+					'well-product-table'
+				),
+				item.label || item.value,
+				target + 1,
+				items.length
+			)
+		);
 	};
 	return (
 		<div className="prta-dynamic-fields">
@@ -240,24 +279,52 @@ const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 					onDragStart={ () => setDragged( index ) }
 					onDragOver={ ( event ) => {
 						event.preventDefault();
-						move( index );
+						if ( dragged !== null && dragged !== index ) {
+							move( dragged, index );
+							setDragged( index );
+						}
 					} }
 					onDragEnd={ () => setDragged( null ) }
 				>
-					<span
-						className="prta-drag-handle"
-						aria-hidden="true"
-						title={ __( 'Drag to reorder', 'well-product-table' ) }
-					>
-						⠿
-					</span>
+					<DropdownMenu
+						icon={
+							<span
+								className="prta-drag-handle"
+								aria-hidden="true"
+							>
+								⠿
+							</span>
+						}
+						label={ sprintf(
+							/* translators: %s: column or filter name. */
+							__( 'Reorder %s', 'well-product-table' ),
+							item.label || item.value
+						) }
+						controls={ [
+							{
+								title: __(
+									'Move earlier',
+									'well-product-table'
+								),
+								isDisabled: index === 0,
+								onClick: () =>
+									moveWithKeyboard( item, index, index - 1 ),
+							},
+							{
+								title: __( 'Move later', 'well-product-table' ),
+								isDisabled: index === items.length - 1,
+								onClick: () =>
+									moveWithKeyboard( item, index, index + 1 ),
+							},
+						] }
+					/>
 					<TextControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
 						aria-label={ sprintf(
 							/* translators: %s: column or filter name. */
 							__( 'Title for %s', 'well-product-table' ),
-							item.label
+							item.label || item.value
 						) }
 						value={ item.label }
 						onChange={ ( label ) =>
@@ -271,35 +338,13 @@ const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 						}
 					/>
 					<code>{ item.value }</code>
-					<div className="prta-field-order">
-						<Button
-							icon="arrow-up-alt2"
-							label={ sprintf(
-								/* translators: %s: column or filter name. */
-								__( 'Move %s up', 'well-product-table' ),
-								item.label
-							) }
-							disabled={ index === 0 }
-							onClick={ () => moveBy( index, -1 ) }
-						/>
-						<Button
-							icon="arrow-down-alt2"
-							label={ sprintf(
-								/* translators: %s: column or filter name. */
-								__( 'Move %s down', 'well-product-table' ),
-								item.label
-							) }
-							disabled={ index === items.length - 1 }
-							onClick={ () => moveBy( index, 1 ) }
-						/>
-					</div>
 					<Button
 						className="prta-remove-field"
 						icon="dismiss"
 						label={ sprintf(
 							/* translators: %s: column or filter name. */
 							__( 'Remove %s', 'well-product-table' ),
-							item.label
+							item.label || item.value
 						) }
 						onClick={ () =>
 							onChange(
@@ -311,6 +356,9 @@ const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 					/>
 				</div>
 			) ) }
+			<div className="screen-reader-text" role="status">
+				{ orderAnnouncement }
+			</div>
 			<div className="prta-field-add">
 				<SelectControl
 					label={ __(
@@ -360,6 +408,8 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 	const [ activeTableId, setActiveTableId ] = useState( tableId );
 	const [ postStatus, setPostStatus ] = useState( 'publish' );
 	const [ loading, setLoading ] = useState( true );
+	const [ loadError, setLoadError ] = useState( '' );
+	const [ loadAttempt, setLoadAttempt ] = useState( 0 );
 	const [ saving, setSaving ] = useState( false );
 	const [ snackbar, setSnackbar ] = useState( null );
 	const [ copied, setCopied ] = useState( false );
@@ -370,12 +420,13 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 		let active = true;
 		setActiveTableId( tableId );
 		setLoading( true );
+		setLoadError( '' );
 		Promise.all( [
 			wp.apiFetch( { path: '/prta/v1/settings' } ),
 			tableId
 				? wp.apiFetch( {
 						path: `${ API_PATH }/${ tableId }?context=edit`,
-				  } )
+					} )
 				: Promise.resolve( null ),
 		] )
 			.then( ( [ globalSettings, post ] ) => {
@@ -393,11 +444,18 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 					return;
 				}
 				setPostStatus( post.status );
-				let saved = {};
-				try {
-					saved = JSON.parse( post.content?.raw || '{}' );
-				} catch ( error ) {
-					saved = {};
+				const saved = JSON.parse( post.content?.raw || '{}' );
+				if (
+					! saved ||
+					typeof saved !== 'object' ||
+					( Array.isArray( saved ) && saved.length )
+				) {
+					throw new Error(
+						__(
+							'The saved table settings are invalid.',
+							'well-product-table'
+						)
+					);
 				}
 				setSettings( {
 					...tableDefaults,
@@ -421,7 +479,13 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 			} )
 			.catch( ( error ) => {
 				if ( active ) {
-					setSnackbar( { type: 'error', message: error.message } );
+					setLoadError(
+						error?.message ||
+							__(
+								'Unable to load the table.',
+								'well-product-table'
+							)
+					);
 				}
 			} )
 			.finally( () => {
@@ -432,7 +496,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 		return () => {
 			active = false;
 		};
-	}, [ tableId ] );
+	}, [ tableId, loadAttempt ] );
 
 	const saveSettings = async () => {
 		if ( ! settings.tableName.trim() ) {
@@ -489,24 +553,49 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 			setSaving( false );
 		}
 	};
+
+	useSaveShortcut(
+		saveSettings,
+		Boolean( activeTableId ) && ! loading && ! loadError,
+		saving
+	);
+
 	const shortcode = activeTableId
 		? `[product_table id="${ activeTableId }"]`
 		: __( 'Available after saving', 'well-product-table' );
-	const copyShortcode = async () => {
-		if ( activeTableId ) {
-			await navigator.clipboard.writeText( shortcode );
-			setCopied( true );
-		}
+	const onShortcodeCopied = () => {
+		setCopied( true );
+		setSnackbar( {
+			key: Date.now(),
+			type: 'success',
+			message: __( 'Shortcode copied.', 'well-product-table' ),
+		} );
 	};
 
-	if ( loading ) {
+	if ( loading || loadError ) {
 		return (
 			<Card
 				className="prta-editor-card"
 				style={ { margin: '20px 20px 20px 0' } }
 			>
 				<CardBody>
-					<Spinner />
+					{ loading ? (
+						<Spinner />
+					) : (
+						<>
+							<Notice status="error" isDismissible={ false }>
+								{ loadError }
+							</Notice>
+							<Button
+								variant="secondary"
+								onClick={ () =>
+									setLoadAttempt( ( attempt ) => attempt + 1 )
+								}
+							>
+								{ __( 'Retry', 'well-product-table' ) }
+							</Button>
+						</>
+					) }
 				</CardBody>
 			</Card>
 		);
@@ -519,22 +608,16 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 		>
 			<CardBody>
 				{ snackbar && (
-					<div
-						style={ {
-							position: 'fixed',
-							right: '32px',
-							bottom: '32px',
-							zIndex: 100000,
-						} }
-					>
+					<div className="prta-admin-snackbar">
 						<Snackbar
+							key={ snackbar.key }
 							className={ `adpro-snackbar is-${ snackbar.type }` }
 							explicitDismiss={ snackbar.type === 'error' }
 							onRemove={ () => setSnackbar( null ) }
 						>
 							{ snackbar.type === 'success'
 								? __( 'Success:', 'well-product-table' )
-								: __( 'Error:', 'well-product-table' ) }
+								: __( 'Error:', 'well-product-table' ) }{ ' ' }
 							{ snackbar.message }
 						</Snackbar>
 					</div>
@@ -570,7 +653,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 							},
 							{
 								label: __(
-									'Display on Shop Specific Page',
+									'Display on Specific Template (Like: Shop, Archive, Tag etc.)',
 									'well-product-table'
 								),
 								value: 'shop',
@@ -578,152 +661,35 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 						] }
 					/>
 					{ settings.displayIn === 'shortcode' ? (
-						<>
-							<div className="prta-shortcode-control">
-								<TextControl
-									__next40pxDefaultSize
-									__nextHasNoMarginBottom
-									label={ __(
-										'Shortcode',
-										'well-product-table'
-									) }
-									value={ shortcode }
-									readOnly
-								/>
-								<Button
-									className="components-clipboard-button prta-copy-shortcode"
-									variant="secondary"
-									icon={ copied ? 'yes' : 'admin-page' }
-									label={
-										copied
-											? __(
-													'Copied',
-													'well-product-table'
-											  )
-											: __(
-													'Copy shortcode',
-													'well-product-table'
-											  )
-									}
-									disabled={ ! activeTableId }
-									onClick={ copyShortcode }
-								/>
-							</div>
-							<div className="prta-editor-row">
-								<SelectControl
-									label={ __(
-										'Product Query',
-										'well-product-table'
-									) }
-									value={ settings.queryType }
-									onChange={ ( value ) =>
-										set( 'queryType', value )
-									}
-									options={ [
-										{
-											value: 'all',
-											label: __(
-												'All Products',
-												'well-product-table'
-											),
-										},
-										{
-											value: 'categories',
-											label: __(
-												'Specific Categories',
-												'well-product-table'
-											),
-										},
-										{
-											value: 'tags',
-											label: __(
-												'Specific Tags',
-												'well-product-table'
-											),
-										},
-										{
-											value: 'products',
-											label: __(
-												'Specific Products',
-												'well-product-table'
-											),
-										},
-										{
-											value: 'brands',
-											label: __(
-												'Specific Brands',
-												'well-product-table'
-											),
-										},
-									] }
-									__next40pxDefaultSize
-									__nextHasNoMarginBottom
-								/>
-								{ settings.queryType !== 'all' && (
-									<QueryPicker
-										label={ __(
-											'Select items',
-											'well-product-table'
-										) }
-										type={ settings.queryType }
-										value={
-											settings[
-												`query${
-													settings.queryType[ 0 ].toUpperCase() +
-													settings.queryType.slice(
-														1
-													)
-												}`
-											] || []
-										}
-										onChange={ ( value ) =>
-											set(
-												`query${
-													settings.queryType[ 0 ].toUpperCase() +
-													settings.queryType.slice(
-														1
-													)
-												}`,
-												value
-											)
-										}
-									/>
+						<div className="prta-shortcode-control">
+							<TextControl
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+								label={ __(
+									'Shortcode',
+									'well-product-table'
 								) }
-							</div>
-							{ settings.queryType !== 'products' && (
-								<div className="prta-editor-row">
-									{ settings.queryType !== 'products' && (
-										<QueryPicker
-											label={ __(
-												'Exclude Specific Products',
+								value={ shortcode }
+								readOnly
+							/>
+							<ClipboardButton
+								className="prta-copy-shortcode"
+								text={ shortcode }
+								variant="secondary"
+								icon={ copied ? 'yes' : 'admin-page' }
+								label={
+									copied
+										? __( 'Copied', 'well-product-table' )
+										: __(
+												'Copy shortcode',
 												'well-product-table'
-											) }
-											type="products"
-											value={ settings.excludeProducts }
-											onChange={ ( value ) =>
-												set( 'excludeProducts', value )
-											}
-										/>
-									) }
-									{ settings.queryType === 'all' && (
-										<QueryPicker
-											label={ __(
-												'Exclude Categories',
-												'well-product-table'
-											) }
-											type="categories"
-											value={ settings.excludeCategories }
-											onChange={ ( value ) =>
-												set(
-													'excludeCategories',
-													value
-												)
-											}
-										/>
-									) }
-								</div>
-							) }
-						</>
+											)
+								}
+								disabled={ ! activeTableId }
+								onCopy={ onShortcodeCopied }
+								onFinishCopy={ () => setCopied( false ) }
+							/>
+						</div>
 					) : (
 						<div className="prta-page-options">
 							<CheckboxControl
@@ -795,7 +761,120 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 						</div>
 					) }
 				</Section>
-				<Section title={ __( 'Columns', 'well-product-table' ) }>
+				{ settings.displayIn === 'shortcode' && (
+					<Section
+						title={ __( 'Product Filter', 'well-product-table' ) }
+					>
+						<div className="prta-editor-row">
+							<SelectControl
+								label={ __(
+									'Product Query',
+									'well-product-table'
+								) }
+								value={ settings.queryType }
+								onChange={ ( value ) =>
+									set( 'queryType', value )
+								}
+								options={ [
+									{
+										value: 'all',
+										label: __(
+											'All Products',
+											'well-product-table'
+										),
+									},
+									{
+										value: 'categories',
+										label: __(
+											'Specific Categories',
+											'well-product-table'
+										),
+									},
+									{
+										value: 'tags',
+										label: __(
+											'Specific Tags',
+											'well-product-table'
+										),
+									},
+									{
+										value: 'products',
+										label: __(
+											'Specific Products',
+											'well-product-table'
+										),
+									},
+									{
+										value: 'brands',
+										label: __(
+											'Specific Brands',
+											'well-product-table'
+										),
+									},
+								] }
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+							/>
+							{ settings.queryType !== 'all' && (
+								<QueryPicker
+									label={ __(
+										'Select items',
+										'well-product-table'
+									) }
+									type={ settings.queryType }
+									value={
+										settings[
+											`query${
+												settings.queryType[ 0 ].toUpperCase() +
+												settings.queryType.slice( 1 )
+											}`
+										] || []
+									}
+									onChange={ ( value ) =>
+										set(
+											`query${
+												settings.queryType[ 0 ].toUpperCase() +
+												settings.queryType.slice( 1 )
+											}`,
+											value
+										)
+									}
+								/>
+							) }
+						</div>
+						{ settings.queryType !== 'products' && (
+							<div className="prta-editor-row">
+								{ settings.queryType !== 'products' && (
+									<QueryPicker
+										label={ __(
+											'Exclude Specific Products',
+											'well-product-table'
+										) }
+										type="products"
+										value={ settings.excludeProducts }
+										onChange={ ( value ) =>
+											set( 'excludeProducts', value )
+										}
+									/>
+								) }
+								{ settings.queryType === 'all' && (
+									<QueryPicker
+										label={ __(
+											'Exclude Categories',
+											'well-product-table'
+										) }
+										type="categories"
+										value={ settings.excludeCategories }
+										onChange={ ( value ) =>
+											set( 'excludeCategories', value )
+										}
+									/>
+								) }
+							</div>
+						) }
+					</Section>
+				) }
+				<Section title={ __( 'Column', 'well-product-table' ) }>
 					<DynamicFieldList
 						items={ settings.columns }
 						options={ COLUMN_OPTIONS }
@@ -890,12 +969,12 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 														option.value,
 														FILTER_OPTIONS
 													),
-											  ]
+												]
 											: settings.searchFilters.filter(
 													( item ) =>
 														item.value !==
 														option.value
-											  )
+												)
 									)
 								}
 								__nextHasNoMarginBottom
@@ -997,10 +1076,28 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 				<Section
 					title={ __( 'Content', 'well-product-table' ) }
 					description={ __(
-						'Settings for table actions and descriptions.',
+						'Set the length of product titles and descriptions.',
 						'well-product-table'
 					) }
 				>
+					<NumberControl
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+						label={ __(
+							'Title Length (Words)',
+							'well-product-table'
+						) }
+						help={ __(
+							'Enter 0 to show the full title.',
+							'well-product-table'
+						) }
+						value={ settings.titleLength }
+						onChange={ ( value ) =>
+							set( 'titleLength', Number( value ) )
+						}
+						min={ 0 }
+						max={ 10000 }
+					/>
 					<NumberControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
@@ -1014,21 +1111,21 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 						}
 						min={ 0 }
 					/>
-					<div className="prta-editor-actions">
-						<Button
-							icon="saved"
-							variant="primary"
-							onClick={ saveSettings }
-							isBusy={ saving }
-							disabled={ saving }
-						>
-							{ saving
-								? __( 'Saving…', 'well-product-table' )
-								: __( 'Save Table', 'well-product-table' ) }
-						</Button>
-					</div>
 				</Section>
 			</CardBody>
+			<CardFooter className="prta-editor-save-bar">
+				<Button
+					icon="saved"
+					variant="primary"
+					onClick={ saveSettings }
+					isBusy={ saving }
+					disabled={ saving }
+				>
+					{ saving
+						? __( 'Saving…', 'well-product-table' )
+						: __( 'Save Table', 'well-product-table' ) }
+				</Button>
+			</CardFooter>
 		</Card>
 	);
 };

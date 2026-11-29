@@ -5,22 +5,23 @@
 	"description": "WooCommerce product tables for shortcodes and shop archives",
 	"prettier": "@wordpress/prettier-config",
 	"scripts": {
-		"dev": "npm run watch",
-		"build": "esbuild src/index.js --bundle --outfile=assets/js/backend.js --minify --loader:.js=jsx --loader:.jsx=jsx",
-		"watch": "esbuild src/index.js --bundle --outfile=assets/js/backend.js --sourcemap --watch --loader:.js=jsx --loader:.jsx=jsx",
+		"dev": "esbuild src/index.js --bundle --jsx=automatic --outfile=assets/js/backend.js --sourcemap --watch --loader:.js=jsx --loader:.jsx=jsx",
+		"build": "esbuild src/index.js --bundle --jsx=automatic --outfile=assets/js/backend.js --minify --loader:.js=jsx --loader:.jsx=jsx",
 		"lint": "eslint src --ext .js",
 		"build:zip": "npm run lint && npm run build && node scripts/package-plugin.mjs"
 	},
 	"devDependencies": {
-		"@wordpress/components": "^30.8.0",
-		"@wordpress/eslint-plugin": "^22.0.0",
-		"@wordpress/prettier-config": "^4.16.0",
-		"esbuild": "^0.18.20",
-		"eslint": "^8.56.0",
-		"eslint-plugin-react": "^7.37.4",
-		"prettier": "npm:wp-prettier@^3.0.3",
-		"react": "^18.3.1",
-		"react-dom": "^18.3.1",
+		"@wordpress/components": "^45.0.0",
+		"@wordpress/eslint-plugin": "^28.2.0",
+		"@wordpress/prettier-config": "^5.2.0",
+		"esbuild": "^0.28.2",
+		"eslint": "^9.39.5",
+		"prettier": "npm:wp-prettier@^3.9.6",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
 		"yazl": "^3.3.1"
+	},
+	"engines": {
+		"node": "^26.13.0"
 	}
 }

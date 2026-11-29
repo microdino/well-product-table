@@ -13,13 +13,91 @@ defined('ABSPATH') || exit();
  * Renders a saved product table.
  */
 class Shortcode {
+    private const CART_NONCE_ACTION = 'woocommerce_prta_add_to_cart';
+    private $storefront_prepared = false;
+
     /**
      * Register hooks.
      */
     public function __construct() {
         add_shortcode('product_table', [$this, 'register_shortcode_callback']);
         add_action('template_redirect', [$this, 'handle_add_to_cart']);
+        add_action('template_redirect', [$this, 'prepare_shortcode_page']);
         add_filter('template_include', [$this, 'archive_table_template'], 9999);
+    }
+
+    /** Load assets and set cache headers before the theme prints its header. */
+    public function prepare_shortcode_page() {
+        if (!class_exists('WooCommerce') || !is_singular()) {
+            return;
+        }
+        $post = get_queried_object();
+        if (!$post instanceof \WP_Post || !has_shortcode($post->post_content, 'product_table')) {
+            return;
+        }
+        preg_match_all(
+            '/' . get_shortcode_regex(['product_table']) . '/s',
+            $post->post_content,
+            $matches,
+            PREG_SET_ORDER,
+        );
+        foreach ($matches as $match) {
+            if ('[' === $match[1] && ']' === ($match[6] ?? '')) {
+                continue;
+            }
+            $attributes = shortcode_parse_atts($match[3]);
+            $table_id = absint($attributes['id'] ?? 0);
+            if ($table_id && $this->get_table_post($table_id)) {
+                $this->prepare_storefront();
+                return;
+            }
+        }
+    }
+
+    /** Table HTML includes WooCommerce cart tokens and shopper-specific output. */
+    private function prepare_storefront() {
+        if ($this->storefront_prepared) {
+            return;
+        }
+        $this->storefront_prepared = true;
+
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        do_action('litespeed_control_set_nocache', 'Well Product Table');
+        if (function_exists('wpfc_exclude_current_page')) {
+            wpfc_exclude_current_page();
+        }
+        if (!headers_sent()) {
+            nocache_headers();
+        }
+
+        wp_enqueue_style(
+            'prta-frontend-style',
+            PRTA_URL . 'assets/css/frontend.css',
+            [],
+            filemtime(PRTA_PATH . 'assets/css/frontend.css'),
+        );
+        wp_enqueue_script(
+            'prta-frontend-script',
+            PRTA_URL . 'assets/js/frontend.js',
+            [],
+            filemtime(PRTA_PATH . 'assets/js/frontend.js'),
+            true,
+        );
+        if (function_exists('get_woocommerce_currency_symbol')) {
+            wp_localize_script('prta-frontend-script', 'prtaPriceFormat', [
+                'symbol' => html_entity_decode(
+                    get_woocommerce_currency_symbol(),
+                    ENT_QUOTES,
+                    'UTF-8',
+                ),
+                'decimals' => wc_get_price_decimals(),
+                'decimalSeparator' => wc_get_price_decimal_separator(),
+                'thousandSeparator' => wc_get_price_thousand_separator(),
+                'position' => get_option('woocommerce_currency_pos', 'left'),
+            ]);
+        }
     }
 
     /** Use a table for the selected WooCommerce archive pages. */
@@ -73,6 +151,7 @@ class Shortcode {
                 'shop' === ($options['displayIn'] ?? '') &&
                 !empty($options[$setting])
             ) {
+                $this->prepare_storefront();
                 set_query_var('prta_table_id', $table->ID);
                 return PRTA_PATH . 'templates/archive-product-table.php';
             }
@@ -86,15 +165,25 @@ class Shortcode {
     public function handle_add_to_cart() {
         if (
             'POST' !== ($_SERVER['REQUEST_METHOD'] ?? '') ||
-            !isset($_POST['prta_cart_action'], $_POST['prta_cart_nonce']) ||
-            'add' !== $_POST['prta_cart_action'] ||
-            !is_string($_POST['prta_cart_nonce'])
+            !isset($_POST['prta_cart_action']) ||
+            !is_string($_POST['prta_cart_action']) ||
+            'add' !== sanitize_key(wp_unslash($_POST['prta_cart_action']))
         ) {
             return;
         }
-        $nonce = sanitize_text_field(wp_unslash($_POST['prta_cart_nonce']));
+        $nonce = isset($_POST['prta_cart_nonce']) && is_string($_POST['prta_cart_nonce'])
+            ? sanitize_text_field(wp_unslash($_POST['prta_cart_nonce']))
+            : '';
+        if ('' === $nonce || !wp_verify_nonce($nonce, self::CART_NONCE_ACTION)) {
+            if (function_exists('wc_add_notice') && WC()->session) {
+                wc_add_notice(
+                    __('The cart request expired. Please try again.', 'well-product-table'),
+                    'error',
+                );
+            }
+            return;
+        }
         if (
-            !wp_verify_nonce($nonce, 'prta_add_to_cart') ||
             !function_exists('WC') ||
             !WC()->cart
         ) {
@@ -125,7 +214,7 @@ class Shortcode {
             isset($_POST['prta_add_product']) &&
             is_scalar($_POST['prta_add_product'])
         ) {
-            $product_ids[] = absint($_POST['prta_add_product']);
+            $product_ids[] = absint(wp_unslash($_POST['prta_add_product']));
         } elseif (
             isset($_POST['prta_products']) &&
             is_array($_POST['prta_products'])
@@ -142,8 +231,12 @@ class Shortcode {
                 1000,
             );
         }
-        foreach (array_unique(array_filter($product_ids)) as $product_id) {
+        $product_ids = array_unique(array_filter($product_ids));
+        $failed = !$product_ids;
+        $notice_count = wc_notice_count('error');
+        foreach ($product_ids as $product_id) {
             $product = wc_get_product($product_id);
+            $added = false;
             $quantity =
                 isset($quantities[$product_id]) &&
                 is_scalar($quantities[$product_id])
@@ -166,7 +259,7 @@ class Shortcode {
                         $attributes,
                     )
                 ) {
-                    WC()->cart->add_to_cart(
+                    $added = WC()->cart->add_to_cart(
                         $product->get_parent_id(),
                         $quantity,
                         $product_id,
@@ -187,7 +280,7 @@ class Shortcode {
                         $quantity,
                     )
                 ) {
-                    WC()->cart->add_to_cart($product_id, $quantity);
+                    $added = WC()->cart->add_to_cart($product_id, $quantity);
                 }
             } elseif (
                 $product &&
@@ -210,14 +303,15 @@ class Shortcode {
                             : [];
                     $cart_attributes = [];
                     $valid = true;
+                    $variation_attributes = $variation->get_variation_attributes();
                     foreach ($choices as $name => $options) {
-                        $key = 'attribute_' . $name;
+                        $key = wc_variation_attribute_name($name);
                         $value =
                             isset($values[$name]) && is_scalar($values[$name])
                                 ? sanitize_text_field($values[$name])
                                 : '';
                         $variation_value =
-                            $variation->get_variation_attributes()[$key] ?? '';
+                            $variation_attributes[$key] ?? '';
                         if (
                             '' === $value ||
                             !in_array($value, $options, true) ||
@@ -240,7 +334,7 @@ class Shortcode {
                             $cart_attributes,
                         )
                     ) {
-                        WC()->cart->add_to_cart(
+                        $added = WC()->cart->add_to_cart(
                             $product_id,
                             $quantity,
                             $variation->get_id(),
@@ -249,6 +343,13 @@ class Shortcode {
                     }
                 }
             }
+            $failed = $failed || !$added;
+        }
+        if ($failed && wc_notice_count('error') === $notice_count) {
+            wc_add_notice(
+                __('Some products could not be added to your cart. Check your selection and try again.', 'well-product-table'),
+                'error',
+            );
         }
         $redirect =
             isset($_POST['prta_return_url']) &&
@@ -259,19 +360,18 @@ class Shortcode {
         exit();
     }
 
-    /**
-     * Load and normalize a saved table.
-     *
-     * @param int $table_id Table post ID.
-     * @return array|\WP_Error
-     */
-    private function get_settings($table_id) {
+    /** Return the published table post if it is available on the storefront. */
+    private function get_table_post($table_id) {
         $post = get_post($table_id);
-        if (
-            !$post ||
-            'adpro_option' !== $post->post_type ||
-            'publish' !== $post->post_status
-        ) {
+        return $post && 'adpro_option' === $post->post_type && 'publish' === $post->post_status
+            ? $post
+            : null;
+    }
+
+    /** Load and normalize a saved table. */
+    private function get_settings($table_id) {
+        $post = $this->get_table_post($table_id);
+        if (!$post) {
             return new \WP_Error(
                 'prta_invalid_table',
                 __('Product table not found.', 'well-product-table'),
@@ -295,6 +395,7 @@ class Shortcode {
             'sortDirection' => 'automatic',
             'quantitySelector' => true,
             'descriptionLength' => $global_settings['descriptionLength'],
+            'titleLength' => 10,
         ]);
         $settings['columns'] = $this->normalize_items($settings['columns']);
         if (!$settings['columns']) {
@@ -310,7 +411,7 @@ class Shortcode {
     }
 
     /** Bulk purchase button shared by the positions above and below a table. */
-    private function render_bulk_button($settings) {
+    private function render_bulk_button($settings, $form_id = '') {
         $cart = $settings['cartSettings'];
         $label = strtr($cart['multipleAddToCartPlural'], [
             '{items}' => '0',
@@ -321,17 +422,12 @@ class Shortcode {
             ),
         ]);
         printf(
-            '<div class="prta-bulk-actions"><button type="submit" class="prta-button prta-bulk-submit" name="prta_add_selected" value="1" data-singular-template="%s" data-plural-template="%s" disabled>%s</button></div>',
+            '<div class="prta-bulk-actions"><button type="submit" class="prta-button prta-bulk-submit" name="prta_add_selected" value="1" data-singular-template="%s" data-plural-template="%s"%s disabled>%s</button></div>',
             esc_attr($cart['multipleAddToCartSingular']),
             esc_attr($cart['multipleAddToCartPlural']),
+            '' === $form_id ? '' : ' form="' . esc_attr($form_id) . '"',
             esc_html($label),
         );
-    }
-
-    private function get_row_price($product) {
-        return $product->is_type('variable')
-            ? (float) $product->get_variation_price('min', true)
-            : (float) wc_get_price_to_display($product);
     }
 
     /**
@@ -479,8 +575,9 @@ class Shortcode {
      * @param array  $filter Filter settings.
      * @param string $prefix Query prefix.
      * @param array  $get Current query.
+     * @param \WP_Term|null $archive_term Current product archive term.
      */
-    private function render_filter($filter, $prefix, $get) {
+    private function render_filter($filter, $prefix, $get, $archive_term, $hint_id) {
         $value = $filter['value'];
         $taxonomy =
             0 === strpos($value, 'tax:')
@@ -499,6 +596,13 @@ class Shortcode {
             $prefix . 'filter_' . sanitize_key(str_replace(':', '_', $value));
         $selected = isset($get[$key]) ? sanitize_title($get[$key]) : '';
         if ($taxonomy && taxonomy_exists($taxonomy)) {
+            if (
+                '' === $selected &&
+                $archive_term &&
+                $taxonomy === $archive_term->taxonomy
+            ) {
+                $selected = $archive_term->slug;
+            }
             $options = $this->get_term_options($taxonomy, $selected);
             if (
                 '' === $options &&
@@ -507,23 +611,33 @@ class Shortcode {
                 return;
             }
             printf(
-                '<label class="prta-field"><span class="prta-field-label">%1$s</span><select name="%2$s"><option value="">%1$s</option>%3$s</select></label>',
+                '<label class="prta-field"><span class="prta-field-label">%1$s</span><select name="%2$s" aria-describedby="%3$s"><option value="">- %1$s -</option>%4$s</select></label>',
                 esc_html($filter['label']),
                 esc_attr($key),
+                esc_attr($hint_id),
                 $options,
-            ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Options are escaped individually by get_term_options().
         } elseif ('author' === $value) {
-            echo '<label class="prta-field"><span class="prta-field-label">' .
-                esc_html($filter['label']) .
-                '</span>';
-            wp_dropdown_users([
-                'name' => $key,
-                'id' => wp_unique_id($key . '-'),
-                'selected' => absint($selected),
-                'show_option_all' => __('All Authors', 'well-product-table'),
-                'echo' => true,
+            $authors = get_users([
+                'has_published_posts' => ['product'],
+                'fields' => ['ID', 'display_name'],
+                'orderby' => 'display_name',
             ]);
-            echo '</label>';
+            printf(
+                '<label class="prta-field"><span class="prta-field-label">%1$s</span><select name="%2$s" aria-describedby="%3$s"><option value="">- %1$s -</option>',
+                esc_html($filter['label']),
+                esc_attr($key),
+                esc_attr($hint_id),
+            );
+            foreach ($authors as $author) {
+                printf(
+                    '<option value="%1$s"%2$s>%3$s</option>',
+                    esc_attr($author->ID),
+                    selected(absint($selected), $author->ID, false),
+                    esc_html($author->display_name),
+                );
+            }
+            echo '</select></label>';
         }
     }
 
@@ -533,23 +647,40 @@ class Shortcode {
      * @param string      $column Column key.
      * @param \WC_Product $product Product.
      * @param array       $settings Table settings.
+     * @param float       $row_price Product display price used for totals.
      * @return string
      */
-    private function get_cell($column, $product, $settings) {
+    private function get_cell($column, $product, $settings, $row_price) {
         $id = $product->get_id();
         $taxonomy_id = $product->is_type('variation')
             ? $product->get_parent_id()
             : $id;
         switch ($column) {
             case 'id':
-                return esc_html($id);
             case 'sku':
-                return esc_html($product->get_sku());
             case 'name':
+                $title_length = 0;
+                if ('id' === $column) {
+                    $label = '#' . $id;
+                } elseif ('sku' === $column) {
+                    $label = $product->get_sku();
+                    if ('' === $label) {
+                        return '';
+                    }
+                } else {
+                    $label = $product->get_name();
+                    $title_length = absint($settings['titleLength']);
+                }
                 return '<a href="' .
                     esc_url($product->get_permalink()) .
-                    '">' .
-                    esc_html($product->get_name()) .
+                    '"' .
+                    ('name' === $column ? ' title="' . esc_attr($label) . '"' : '') .
+                    '>' .
+                    esc_html(
+                        $title_length
+                            ? wp_trim_words($label, $title_length, '…')
+                            : $label,
+                    ) .
                     '</a>';
             case 'description':
                 return $settings['descriptionLength']
@@ -572,30 +703,63 @@ class Shortcode {
                     )
                     : '';
             case 'date':
-                return esc_html(
-                    $product->get_date_created()
-                        ? wc_format_datetime($product->get_date_created())
-                        : '',
-                );
             case 'modified':
-                return esc_html(
-                    $product->get_date_modified()
-                        ? wc_format_datetime($product->get_date_modified())
-                        : '',
-                );
+                $date = 'date' === $column
+                    ? $product->get_date_created()
+                    : $product->get_date_modified();
+                $format = 'custom' === $settings['cartSettings']['dateFormat']
+                    ? $settings['cartSettings']['customDateFormat']
+                    : '';
+                return esc_html($date ? wc_format_datetime($date, $format) : '');
             case 'image':
                 return '<a href="' .
                     esc_url($product->get_permalink()) .
+                    '" aria-label="' .
+                    esc_attr(
+                        sprintf(
+                            /* translators: %s: product name. */
+                            __('View %s', 'well-product-table'),
+                            $product->get_name(),
+                        ),
+                    ) .
                     '">' .
                     wp_kses_post($product->get_image('woocommerce_thumbnail')) .
                     '</a>';
             case 'stock':
-                return wp_kses_post(wc_get_stock_html($product));
+                $stock_html = wp_kses_post(wc_get_stock_html($product));
+                if ('' !== trim($stock_html)) {
+                    return $stock_html;
+                }
+                $in_stock = $product->is_in_stock();
+                return sprintf(
+                    '<span class="stock %s">%s</span>',
+                    $in_stock ? 'in-stock' : 'out-of-stock',
+                    $in_stock
+                        ? esc_html__('In stock', 'well-product-table')
+                        : esc_html__('Out of stock', 'well-product-table'),
+                );
             case 'reviews':
-                return wc_get_rating_html(
+                $rating_html = wc_get_rating_html(
                     $product->get_average_rating(),
                     $product->get_rating_count(),
                 );
+                if ('' !== $rating_html) {
+                    return wp_kses_post($rating_html);
+                }
+                $empty_stars = '<span role="img" aria-label="' .
+                    esc_attr__('No ratings yet', 'well-product-table') .
+                    '">☆☆☆☆☆</span>';
+                if (comments_open($taxonomy_id)) {
+                    return '<a class="prta-empty-rating" href="' .
+                        esc_url($product->get_permalink() . '#reviews') .
+                        '" aria-label="' .
+                        esc_attr__(
+                            'No ratings yet. View product reviews',
+                            'well-product-table',
+                        ) .
+                        '">' . $empty_stars . '</a>';
+                }
+                return '<span class="prta-empty-rating">' . $empty_stars . '</span>';
             case 'weight':
                 return esc_html(
                     $product->has_weight()
@@ -609,13 +773,10 @@ class Shortcode {
             case 'price':
                 return wp_kses_post($product->get_price_html());
             case 'total':
-                $price = $product->is_type('variable')
-                    ? $product->get_variation_price('min', true)
-                    : wc_get_price_to_display($product);
                 return '<span class="prta-line-total" data-price="' .
-                    esc_attr($price) .
+                    esc_attr($row_price) .
                     '">' .
-                    wp_kses_post(wc_price($price)) .
+                    wp_kses_post(wc_price($row_price)) .
                     '</span>';
             case 'categories':
                 return wp_kses_post(wc_get_product_category_list($taxonomy_id));
@@ -769,7 +930,6 @@ class Shortcode {
      */
     private function get_variation_control($product, $settings) {
         $id = $product->get_id();
-        $defaults = $product->get_default_attributes();
         $available = [];
         foreach ($product->get_available_variations() as $data) {
             if (
@@ -791,11 +951,12 @@ class Shortcode {
         $selectors = '';
         foreach ($product->get_variation_attributes() as $name => $options) {
             $attribute_label = wc_attribute_label($name);
+            $default = $product->get_variation_default_attribute($name);
             $selectors .=
                 '<select class="prta-attribute" aria-label="' .
                 esc_attr($attribute_label) .
                 '" data-attribute="' .
-                esc_attr('attribute_' . $name) .
+                esc_attr(wc_variation_attribute_name($name)) .
                 '" name="prta_attribute[' .
                 esc_attr($id) .
                 '][' .
@@ -817,7 +978,7 @@ class Shortcode {
                     '<option value="' .
                     esc_attr($value) .
                     '"' .
-                    selected($defaults[$name] ?? '', $value, false) .
+                    selected($default, $value, false) .
                     '>' .
                     esc_html($label) .
                     '</option>';
@@ -885,7 +1046,7 @@ class Shortcode {
             $atts,
             'product_table',
         );
-        $table_id = absint($attributes['id']);
+        $table_id = is_scalar($attributes['id']) ? absint($attributes['id']) : 0;
         if (!$table_id) {
             return '<p class="woocommerce-info">' .
                 esc_html__(
@@ -900,11 +1061,30 @@ class Shortcode {
                 esc_html($settings->get_error_message()) .
                 '</p>';
         }
+        $this->prepare_storefront();
         $prefix = 'prta_' . $table_id . '_';
-        $get = array_map(
-            'sanitize_text_field',
-            wp_unslash(array_filter($_GET, 'is_scalar')),
-        ); // Read-only product filters require no nonce.
+        $infinite_scroll = 'infinite' === $settings['cartSettings']['paginationType'];
+        global $wp;
+        $get = [];
+        $public_query_vars = $wp->public_query_vars ?? [];
+        // Preserve public routing arguments and product table filters on GET forms.
+        foreach (array_keys($_GET) as $key) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if (
+                !in_array($key, $public_query_vars, true) &&
+                'lang' !== $key &&
+                !preg_match(
+                    '/^prta_[0-9]+_(?:page|limit|seed|search|filter_[a-z0-9_%_-]+)$/D',
+                    (string) $key,
+                )
+            ) {
+                continue;
+            }
+            if (is_string($_GET[$key])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                $get[$key] = preg_match('/^prta_[0-9]+_filter_/', (string) $key)
+                    ? sanitize_title(wp_unslash($_GET[$key])) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                    : sanitize_text_field(wp_unslash($_GET[$key])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            }
+        }
         $page = isset($get[$prefix . 'page'])
             ? max(1, absint($get[$prefix . 'page']))
             : ($attributes['archive']
@@ -946,15 +1126,17 @@ class Shortcode {
                         ? 'ASC'
                         : 'DESC'));
         $tax_query = [];
-        if ($attributes['archive'] && is_tax()) {
-            $term = get_queried_object();
-            if ($term instanceof \WP_Term) {
-                $tax_query[] = [
-                    'taxonomy' => $term->taxonomy,
-                    'field' => 'term_id',
-                    'terms' => [$term->term_id],
-                ];
-            }
+        $archive_term = $attributes['archive'] && is_tax()
+            ? get_queried_object()
+            : null;
+        if ($archive_term instanceof \WP_Term) {
+            $tax_query[] = [
+                'taxonomy' => $archive_term->taxonomy,
+                'field' => 'term_id',
+                'terms' => [$archive_term->term_id],
+            ];
+        } else {
+            $archive_term = null;
         }
         $query_type = $attributes['archive']
             ? 'all'
@@ -1033,6 +1215,12 @@ class Shortcode {
                         : 'ASC')
                     : $order;
         }
+        $random_seed = 0;
+        if ($infinite_scroll && 'rand' === $product_query['orderby']) {
+            $random_seed = min(2147483647, absint($get[$prefix . 'seed'] ?? 0));
+            $random_seed = $random_seed ?: wp_rand(1, 2147483647);
+            $product_query['orderby'] = 'RAND(' . $random_seed . ')';
+        }
         if ('products' === $query_type) {
             $ids = array_filter(
                 array_map('absint', (array) ($settings['queryProducts'] ?? [])),
@@ -1075,6 +1263,13 @@ class Shortcode {
                         true,
                     );
             $taxonomy = $taxonomy ? $taxonomy : $value;
+            if (
+                $archive_term &&
+                $taxonomy === $archive_term->taxonomy &&
+                $selected === $archive_term->slug
+            ) {
+                continue;
+            }
             if (taxonomy_exists($taxonomy)) {
                 $active_filter_keys[] = $key;
                 $tax_query[] = [
@@ -1105,6 +1300,23 @@ class Shortcode {
                 $tax_query,
                 $author,
             ]);
+            if (
+                !isset($results->products, $results->total, $results->max_num_pages) ||
+                !is_array($results->products)
+            ) {
+                throw new \UnexpectedValueException('Invalid product query result.');
+            }
+        } catch (\Exception $error) {
+            wc_get_logger()->error(
+                'Product table query failed: ' . get_class($error),
+                ['source' => 'well-product-table'],
+            );
+            return '<p class="woocommerce-info">' .
+                esc_html__(
+                    'The product table could not be loaded. Please try again.',
+                    'well-product-table',
+                ) .
+                '</p>';
         } finally {
             remove_filter(
                 'woocommerce_product_data_store_cpt_get_products_query',
@@ -1133,6 +1345,14 @@ class Shortcode {
             $products = $rows;
         }
         $current_url = remove_query_arg($prefix . 'page');
+        $next_url = '';
+        if ($infinite_scroll && $page < $results->max_num_pages) {
+            $next_args = [$prefix . 'page' => $page + 1];
+            if ($random_seed) {
+                $next_args[$prefix . 'seed'] = $random_seed;
+            }
+            $next_url = add_query_arg($next_args, $current_url);
+        }
         $reset_url = remove_query_arg(
             array_merge($active_filter_keys, [
                 $prefix . 'page',
@@ -1140,13 +1360,21 @@ class Shortcode {
             ]),
         );
         $instance_id = wp_unique_id('prta-' . $table_id . '-');
+        $cart_form_id = $instance_id . '-cart';
+        $filter_hint_id = $instance_id . '-filter-hint';
         ob_start();
         ?>
 		<div class="prta-wrapper<?php echo $settings['cartSettings']['stickyHeader'] &&
   !$settings['cartSettings']['hideTableHeading']
       ? ' prta-has-sticky-header'
-      : ''; ?>" id="<?php echo esc_attr($instance_id); ?>">
+      : ''; ?>" id="<?php echo esc_attr($instance_id); ?>" data-prta-source="<?php echo esc_attr($table_id . ($attributes['archive'] ? '-archive' : '')); ?>">
+			<?php if (WC()->session) {
+        wc_print_notices();
+    } ?>
 			<form class="prta-filters" method="get">
+				<?php if ($settings['searchFilters'] || $settings['cartSettings']['showSearchBox']): ?>
+					<p class="prta-filter-hint" id="<?php echo esc_attr($filter_hint_id); ?>"><?php esc_html_e('Results update automatically when you type or change a filter.', 'well-product-table'); ?></p>
+				<?php endif; ?>
 				<?php foreach ($get as $key => $value) {
         if (0 !== strpos((string) $key, $prefix) && is_scalar($value)) {
             printf(
@@ -1157,7 +1385,7 @@ class Shortcode {
         }
     } ?>
 				<?php foreach ($settings['searchFilters'] as $filter) {
-        $this->render_filter($filter, $prefix, $get);
+        $this->render_filter($filter, $prefix, $get, $archive_term, $filter_hint_id);
     } ?>
 				<?php if ($settings['cartSettings']['showSearchBox']): ?>
 				<div class="prta-field prta-search"><label class="prta-field-label" for="<?php echo esc_attr(
@@ -1167,7 +1395,7 @@ class Shortcode {
     'well-product-table',
 ); ?></label><div class="prta-search-control"><input type="search" id="<?php echo esc_attr(
     $instance_id . '-search',
-); ?>" name="<?php echo esc_attr(
+); ?>" aria-describedby="<?php echo esc_attr($filter_hint_id); ?>" name="<?php echo esc_attr(
     $prefix . 'search',
 ); ?>" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e(
     'Search products…',
@@ -1196,8 +1424,8 @@ class Shortcode {
     'well-product-table',
 ); ?>"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></a><?php endif; ?>
 			</form>
-			<form method="post" class="prta-cart-form">
-				<?php wp_nonce_field('prta_add_to_cart', 'prta_cart_nonce'); ?>
+			<form method="post" class="prta-cart-form" id="<?php echo esc_attr($cart_form_id); ?>">
+				<?php wp_nonce_field(self::CART_NONCE_ACTION, 'prta_cart_nonce', false); ?>
 				<input type="hidden" name="prta_cart_action" value="add"><input type="hidden" name="prta_return_url" value="<?php echo esc_url(
         $current_url,
     ); ?>">
@@ -1232,27 +1460,28 @@ if (
 ?></span></th><?php endforeach; ?>
 				</tr></thead><tbody>
 				<?php if ($products):
-        foreach ($products as $product): ?><tr data-price="<?php echo esc_attr(
-    $this->get_row_price($product),
-); ?>">
+        foreach ($products as $product):
+            $row_price = $product->is_type('variable')
+                ? (float) $product->get_variation_price('min', true)
+                : (float) wc_get_price_to_display($product);
+            ?><tr data-price="<?php echo esc_attr($row_price); ?>">
 					<?php foreach (
          $settings['columns']
          as $column
      ): ?><td class="<?php echo esc_attr(
     'prta-column-' . sanitize_html_class($column['value']),
-); ?>"><?php echo $this->get_cell($column['value'], $product, $settings);
-         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-         ?></td><?php endforeach; ?>
+); ?>"><?php
+    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Cell builders escape individual values and sanitize WooCommerce HTML.
+    echo $this->get_cell($column['value'], $product, $settings, $row_price);
+?></td><?php endforeach; ?>
 				</tr><?php endforeach;
     else:
          ?><tr><td class="prta-empty" colspan="<?php echo esc_attr(
     count($settings['columns']),
-); ?>"><strong><?php esc_html_e(
-    'No products found',
-    'well-product-table',
-); ?></strong><span><?php esc_html_e(
-    'Try another search or reset your filters.',
-    'well-product-table',
+); ?>"><strong><?php echo esc_html(
+    $settings['cartSettings']['emptyResultsHeading'],
+); ?></strong><span><?php echo esc_html(
+    $settings['cartSettings']['emptyResultsMessage'],
 ); ?></span></td></tr><?php
     endif; ?>
 				</tbody>
@@ -1264,19 +1493,20 @@ if (
 ): ?><th scope="col"><?php echo esc_html(
     $column['label'],
 ); ?></th><?php endforeach; ?></tr></tfoot><?php endif; ?>
-                </table></div>
-				<?php if (
-        in_array(
-            $settings['cartSettings']['addToCartLocation'],
-            ['below', 'all'],
-            true,
-        ) &&
-        in_array('buy', array_column($settings['columns'], 'value'), true)
-    ) {
-        $this->render_bulk_button($settings);
-    } ?>
+                </table>
+                <?php if ($next_url): ?>
+                    <div class="prta-infinite-scroll">
+                        <div class="prta-infinite-status" role="status">
+                            <span class="prta-infinite-spinner" aria-hidden="true" hidden></span>
+                            <span class="prta-sr-only" hidden><?php esc_html_e('Loading products…', 'well-product-table'); ?></span>
+                        </div>
+                        <a class="prta-button prta-button-secondary prta-load-more" href="<?php echo esc_url($next_url); ?>"><?php esc_html_e('Load more products', 'well-product-table'); ?></a>
+                        <p class="prta-infinite-error" role="status" hidden><?php esc_html_e('More products could not be loaded. Please try again.', 'well-product-table'); ?></p>
+                    </div>
+                <?php endif; ?>
+                </div>
 			</form>
-			<div class="prta-pagination"><form method="get">
+			<div class="prta-pagination<?php echo $infinite_scroll ? ' prta-pagination-infinite' : ''; ?>"><?php if (!$infinite_scroll): ?><form method="get">
 				<?php foreach ($get as $key => $value) {
         if (
             $key !== $prefix . 'limit' &&
@@ -1291,15 +1521,15 @@ if (
         }
     } ?>
 				<label><span class="prta-sr-only"><?php esc_html_e(
-        'Products per page',
+        'Products per page. Results update automatically.',
         'well-product-table',
     ); ?></span><select name="<?php echo esc_attr($prefix . 'limit'); ?>"><?php foreach (array_unique([$limit, $settings['productsPerPage'], 10, 25, 50, 100]) as $size): ?><option value="<?php echo esc_attr($size); ?>" <?php selected($limit, $size); ?>><?php echo esc_html($size); ?></option><?php endforeach; ?></select></label>
-			</form><div class="prta-pages-info"><?php echo esc_html(
+			</form><?php endif; ?><div class="prta-pages-info"><?php echo esc_html(
        sprintf(
            _n('%s item', '%s items', $results->total, 'well-product-table'),
            number_format_i18n($results->total),
        ),
-   ); ?> <nav aria-label="<?php esc_attr_e('Product table pages', 'well-product-table'); ?>"><?php if (
+   ); ?> <?php if (!$infinite_scroll): ?><nav aria-label="<?php esc_attr_e('Product table pages', 'well-product-table'); ?>"><?php if (
     $results->max_num_pages > 1
 ) {
     echo wp_kses_post(
@@ -1320,7 +1550,16 @@ if (
                 '</span>',
         ]),
     );
-} ?></nav></div></div>
+} ?></nav><?php endif; ?><?php if (
+    in_array(
+        $settings['cartSettings']['addToCartLocation'],
+        ['below', 'all'],
+        true,
+    ) &&
+    in_array('buy', array_column($settings['columns'], 'value'), true)
+) {
+    $this->render_bulk_button($settings, $cart_form_id);
+} ?></div></div>
 		</div>
 		<?php return ob_get_clean();
     }

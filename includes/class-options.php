@@ -1,4 +1,4 @@
-<?php //phpcs:ignore
+<?php
 /**
  * Options Action.
  *
@@ -70,6 +70,6 @@ class Options {
         if (!current_user_can('manage_options')) {
             return;
         }
-        echo '<div id="prta-dashboard"></div>'; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+        echo '<div id="prta-dashboard"></div>';
     }
 }

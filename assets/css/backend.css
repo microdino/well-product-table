@@ -67,26 +67,24 @@
 	min-width: 0;
 }
 
-.prta-editor-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
+.prta-editor-card .prta-editor-save-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	background: #fff;
 }
 
-.prta-editor-actions > .components-button {
-	width: auto;
-	flex: 0 0 auto;
+.prta-admin-snackbar {
+	position: fixed;
+	left: 50%;
+	bottom: 32px;
+	transform: translateX(-50%);
+	z-index: 100000;
+	max-width: calc(100vw - 64px);
 }
 
-.prta-settings-actions {
-	display: grid;
-	grid-template-columns: minmax(150px, 190px) minmax(0, 640px);
-	column-gap: 32px;
-}
-
-.prta-settings-actions > .prta-editor-actions {
-	grid-column: 2;
+.prta-editor-card .prta-admin-snackbar {
+	bottom: 80px;
 }
 
 .prta-dynamic-fields {
@@ -99,7 +97,7 @@
 
 .prta-dynamic-field {
 	display: grid;
-	grid-template-columns: 40px minmax(120px, 1fr) auto 72px 40px;
+	grid-template-columns: 40px minmax(120px, 1fr) auto 40px;
 	align-items: center;
 	column-gap: 12px;
 	min-height: 56px;
@@ -119,7 +117,7 @@
 }
 
 .prta-drag-handle {
-	color: #8c8f94;
+	color: #50575e;
 	font-size: 28px;
 	line-height: 1;
 	cursor: grab;
@@ -135,23 +133,12 @@
 	padding: 5px 9px;
 	border: 1px solid #dcdcde;
 	border-radius: 3px;
-	color: #8c8f94;
+	color: #50575e;
 	background: #f0f0f1;
 }
 
-.prta-field-order {
-	display: flex;
-	align-items: center;
-}
-
-.prta-field-order .components-button {
-	min-width: 36px;
-	min-height: 40px;
-	justify-content: center;
-}
-
 .prta-remove-field {
-	color: #8c8f94 !important;
+	color: #50575e !important;
 }
 
 .prta-field-add .components-base-control {
@@ -162,7 +149,7 @@
 .prta-field-add {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
+	align-items: end;
 	gap: 12px;
 }
 
@@ -239,7 +226,7 @@
 	text-align: left;
 }
 
-.prta-dashboard-row > .components-button.is-link {
+.prta-dashboard-row > [role="cell"] > .components-button.is-link {
 	justify-self: start;
 	text-align: left;
 }
@@ -288,14 +275,6 @@
 }
 
 @media (max-width: 782px) {
-	.prta-settings-actions {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.prta-settings-actions > .prta-editor-actions {
-		grid-column: 1;
-	}
-
 	.prta-editor-section {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
@@ -303,7 +282,7 @@
 	}
 
 	.prta-dynamic-field {
-		grid-template-columns: 32px minmax(80px, 1fr) 72px 40px;
+		grid-template-columns: 32px minmax(80px, 1fr) 40px;
 	}
 
 	.prta-dynamic-field code {

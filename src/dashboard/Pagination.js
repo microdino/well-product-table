@@ -1,4 +1,4 @@
-const { __ } = wp.i18n;
+const { __, sprintf } = wp.i18n;
 import { Button, __experimentalHStack as HStack } from '@wordpress/components';
 
 const Pagination = ( { currentPage, totalPages, onPageChange } ) => {
@@ -9,7 +9,15 @@ const Pagination = ( { currentPage, totalPages, onPageChange } ) => {
 	};
 
 	return (
-		<HStack alignment="left" spacing={ 4 }>
+		<HStack
+			as="nav"
+			aria-label={ __(
+				'Product table list pages',
+				'well-product-table'
+			) }
+			alignment="left"
+			spacing={ 4 }
+		>
 			<Button
 				__next40pxDefaultSize
 				variant="secondary"
@@ -24,6 +32,14 @@ const Pagination = ( { currentPage, totalPages, onPageChange } ) => {
 					return (
 						<Button
 							key={ i + 1 }
+							aria-current={
+								currentPage === i + 1 ? 'page' : undefined
+							}
+							aria-label={ sprintf(
+								/* translators: %d: page number. */
+								__( 'Page %d', 'well-product-table' ),
+								i + 1
+							) }
 							__next40pxDefaultSize
 							variant={
 								currentPage === i + 1 ? 'primary' : 'secondary'

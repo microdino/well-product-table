@@ -55,13 +55,14 @@ const MenuBar = () => {
 		setUrl( nav === 'settings' ? '#/settings' : '' );
 	};
 	const menuItems = [
-		{ to: 'dashboard', label: __( 'Dashboard', 'well-product-table' ) },
+		{ to: 'dashboard', label: __( 'Product Table', 'well-product-table' ) },
 		{ to: 'settings', label: __( 'Settings', 'well-product-table' ) },
 	];
 
 	return (
 		<>
-			<div
+			<nav
+				aria-label={ __( 'Well Product Table', 'well-product-table' ) }
 				style={ {
 					margin: '0 auto',
 					backgroundColor: '#fff',
@@ -73,6 +74,7 @@ const MenuBar = () => {
 					style={ { marginRight: '20px' } }
 					spacing={ 2 }
 					alignment="left"
+					wrap
 				>
 					<span
 						style={ {
@@ -104,8 +106,8 @@ const MenuBar = () => {
 							</Text>
 						</HStack>
 					</span>
-					<HStack spacing={ 5 } alignment="edge">
-						<HStack alignment="left" spacing={ 5 }>
+					<HStack spacing={ 5 } alignment="edge" wrap>
+						<HStack alignment="left" spacing={ 5 } wrap>
 							{ menuItems.map( ( item ) => (
 								<Button
 									key={ item.to }
@@ -117,7 +119,7 @@ const MenuBar = () => {
 								</Button>
 							) ) }
 						</HStack>
-						<HStack alignment="right" spacing={ 2 }>
+						<HStack alignment="right" spacing={ 2 } wrap>
 							<Button
 								icon="book"
 								variant="tertiary"
@@ -145,7 +147,7 @@ const MenuBar = () => {
 						</HStack>
 					</HStack>
 				</HStack>
-			</div>
+			</nav>
 			{ currentNav === 'settings' && <Settings /> }
 			{ currentNav === 'dashboard' && <Dashboard onEdit={ editTable } /> }
 			{ currentNav === 'single' && (

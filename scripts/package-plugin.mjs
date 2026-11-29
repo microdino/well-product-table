@@ -41,6 +41,8 @@ const files = [
 	'changelog.txt',
 	'package.json',
 	'package-lock.json',
+	'.nvmrc',
+	'eslint.config.mjs',
 ];
 function addDirectory( directory ) {
 	if ( ! existsSync( join( root, directory ) ) ) {
@@ -50,11 +52,7 @@ function addDirectory( directory ) {
 		withFileTypes: true,
 	} ) ) {
 		const path = join( directory, entry.name );
-		if (
-			entry.name.startsWith( '.' ) ||
-			path === join( 'src', 'dashboard', 'style.css' ) ||
-			path.endsWith( '.js.map' )
-		) {
+		if ( entry.name.startsWith( '.' ) || path.endsWith( '.js.map' ) ) {
 			continue;
 		}
 		if ( entry.isDirectory() ) {

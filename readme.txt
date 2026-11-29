@@ -33,7 +33,7 @@ The table scrolls horizontally when its columns do not fit a narrow screen. WooC
 2. Install and activate Well Product Table through **Plugins > Add New**, or upload the plugin folder to `wp-content/plugins/` and activate it.
 3. Open **Products > Product Table** in the WordPress admin.
 4. Select **Add New Table**, enter a name, configure the table, and save it.
-5. For a shortcode table, copy the shortcode shown after saving and paste it into a page or post. To replace WooCommerce archive content, choose **Display on Shop Specific Page** and select the pages to use.
+5. For a shortcode table, copy the shortcode shown after saving and paste it into a page or post. To replace WooCommerce archive content, choose **Display on Specific Template (Like: Shop, Archive, Tag etc.)** and select the pages to use.
 
 == Frequently Asked Questions ==
 
@@ -43,7 +43,7 @@ Create and save a table under **Products > Product Table**, then use its generat
 
 = Can I use a table on the shop or category page? =
 
-Yes. Edit a table, select **Display on Shop Specific Page**, and enable the shop, product search, category, tag, attribute, or brand archive pages you want to replace. Brand archives require a registered `product_brand` taxonomy.
+Yes. Edit a table, select **Display on Specific Template (Like: Shop, Archive, Tag etc.)**, and enable the shop, product search, category, tag, attribute, or brand archive pages you want to replace. Brand archives require a registered `product_brand` taxonomy.
 
 = Can customers purchase variable products from a table? =
 
@@ -61,4 +61,4 @@ Only if **Permanently delete all Well Product Table settings and data when delet
 
 == Source Code ==
 
-The readable source for the bundled admin JavaScript is included in the plugin's `src/` directory. The frontend JavaScript is in `assets/js/frontend.js`, and styles are in `assets/css/`. To rebuild the admin bundle, run `npm install` and `npm run build` in the plugin directory. The build dependencies are declared in `package.json` and locked in `package-lock.json`.
+The readable source for the bundled admin JavaScript is included in the plugin's `src/` directory. The frontend JavaScript is in `assets/js/frontend.js`, and styles are in `assets/css/`. To rebuild the admin bundle, use the Node.js version in `.nvmrc`, then run `npm ci` and `npm run build` in the plugin directory. Run `npm run dev` for watch mode. The build dependencies are declared in `package.json` and locked in `package-lock.json`.

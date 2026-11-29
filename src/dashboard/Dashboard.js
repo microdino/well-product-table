@@ -1,5 +1,5 @@
 const { __, sprintf } = wp.i18n;
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Pagination from './Pagination';
 import {
 	Button,
@@ -13,9 +13,10 @@ import {
 	Notice,
 	SearchControl,
 	SelectControl,
+	Snackbar,
 	Spinner,
 	TextControl,
-	ToggleControl,
+	FormToggle,
 	__experimentalDivider as Divider,
 	__experimentalHeading as Heading,
 	__experimentalHStack as HStack,
@@ -37,7 +38,7 @@ const getSettings = ( post ) => {
 		return JSON.parse(
 			post.content?.raw || post.content?.rendered || '{}'
 		);
-	} catch ( error ) {
+	} catch {
 		return {};
 	}
 };
@@ -53,15 +54,19 @@ const Dashboard = ( { onEdit } ) => {
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( '' );
 	const [ hasCopied, setHasCopied ] = useState( null );
+	const [ copyNotice, setCopyNotice ] = useState( null );
 	const [ copyingId, setCopyingId ] = useState( null );
 	const [ pendingDelete, setPendingDelete ] = useState( [] );
 	const [ deleting, setDeleting ] = useState( false );
+	const [ bulkUpdating, setBulkUpdating ] = useState( false );
+	const listRequest = useRef( 0 );
 	const pendingTable =
 		pendingDelete.length === 1
 			? tables.find( ( table ) => table.id === pendingDelete[ 0 ] )
 			: null;
 
 	const loadTables = async () => {
+		const request = ++listRequest.current;
 		setLoading( true );
 		setError( '' );
 		try {
@@ -71,17 +76,33 @@ const Dashboard = ( { onEdit } ) => {
 				) }`,
 				parse: false,
 			} );
-			setTables( await response.json() );
+			const result = await response.json();
+			if ( request !== listRequest.current ) {
+				return;
+			}
+			setTables( result );
 			setTotalPages(
 				Number( response.headers.get( 'X-WP-TotalPages' ) ) || 1
 			);
 		} catch ( requestError ) {
+			if ( request !== listRequest.current ) {
+				return;
+			}
+			if (
+				requestError?.code === 'rest_post_invalid_page_number' &&
+				page > 1
+			) {
+				setPage( page - 1 );
+				return;
+			}
 			setError(
-				requestError.message ||
+				requestError?.message ||
 					__( 'Unable to load tables.', 'well-product-table' )
 			);
 		} finally {
-			setLoading( false );
+			if ( request === listRequest.current ) {
+				setLoading( false );
+			}
 		}
 	};
 	useEffect( () => {
@@ -99,7 +120,13 @@ const Dashboard = ( { onEdit } ) => {
 			} );
 			loadTables();
 		} catch ( requestError ) {
-			setError( requestError.message );
+			setError(
+				requestError?.message ||
+					__(
+						'Unable to update the table status.',
+						'well-product-table'
+					)
+			);
 		}
 	};
 	const copyTable = async ( table ) => {
@@ -124,9 +151,25 @@ const Dashboard = ( { onEdit } ) => {
 				loadTables();
 			}
 		} catch ( requestError ) {
-			setError( requestError.message );
+			setError(
+				requestError?.message ||
+					__( 'Unable to copy the table.', 'well-product-table' )
+			);
 		} finally {
 			setCopyingId( null );
+		}
+	};
+	const runBulkRequest = async ( ids, makeRequest, failureMessage ) => {
+		const results = await Promise.allSettled(
+			ids.map( async ( id ) => makeRequest( id ) )
+		);
+		const failedIds = ids.filter(
+			( id, index ) => results[ index ].status === 'rejected'
+		);
+		setSelected( failedIds );
+		await loadTables();
+		if ( failedIds.length ) {
+			setError( failureMessage );
 		}
 	};
 	const deleteTables = async () => {
@@ -135,20 +178,20 @@ const Dashboard = ( { onEdit } ) => {
 		}
 		setDeleting( true );
 		try {
-			await Promise.all(
-				pendingDelete.map( ( id ) =>
+			await runBulkRequest(
+				pendingDelete,
+				( id ) =>
 					wp.apiFetch( {
 						path: `${ API_PATH }/${ id }?force=true`,
 						method: 'DELETE',
-					} )
+					} ),
+				__(
+					'Some tables could not be deleted. Try again with the remaining tables.',
+					'well-product-table'
 				)
 			);
-			setSelected( [] );
-			setPendingDelete( [] );
-			loadTables();
-		} catch ( requestError ) {
-			setError( requestError.message );
 		} finally {
+			setPendingDelete( [] );
 			setDeleting( false );
 		}
 	};
@@ -157,14 +200,17 @@ const Dashboard = ( { onEdit } ) => {
 			return setPendingDelete( selected );
 		}
 		if (
+			bulkUpdating ||
 			! selected.length ||
 			! [ 'enable', 'disable' ].includes( bulkAction )
 		) {
 			return;
 		}
+		setBulkUpdating( true );
 		try {
-			await Promise.all(
-				selected.map( ( id ) =>
+			await runBulkRequest(
+				selected,
+				( id ) =>
 					wp.apiFetch( {
 						path: `${ API_PATH }/${ id }`,
 						method: 'POST',
@@ -172,18 +218,29 @@ const Dashboard = ( { onEdit } ) => {
 							status:
 								bulkAction === 'enable' ? 'publish' : 'draft',
 						},
-					} )
+					} ),
+				__(
+					'Some table statuses could not be updated. Try again with the remaining tables.',
+					'well-product-table'
 				)
 			);
-			setSelected( [] );
-			loadTables();
-		} catch ( requestError ) {
-			setError( requestError.message );
+		} finally {
+			setBulkUpdating( false );
 		}
 	};
 
 	return (
 		<>
+			{ copyNotice && (
+				<div className="prta-admin-snackbar">
+					<Snackbar
+						key={ copyNotice }
+						onRemove={ () => setCopyNotice( null ) }
+					>
+						{ __( 'Shortcode copied.', 'well-product-table' ) }
+					</Snackbar>
+				</div>
+			) }
 			<Card style={ { margin: '20px 20px 0 0' } }>
 				<CardHeader>
 					<VStack style={ { width: '100%' } } spacing={ 3 }>
@@ -205,6 +262,11 @@ const Dashboard = ( { onEdit } ) => {
 								<SelectControl
 									__next40pxDefaultSize
 									__nextHasNoMarginBottom
+									label={ __(
+										'Bulk actions',
+										'well-product-table'
+									) }
+									hideLabelFromVision
 									value={ bulkAction }
 									options={ [
 										{
@@ -242,8 +304,11 @@ const Dashboard = ( { onEdit } ) => {
 									__next40pxDefaultSize
 									variant="primary"
 									disabled={
-										! bulkAction || ! selected.length
+										bulkUpdating ||
+										! bulkAction ||
+										! selected.length
 									}
+									isBusy={ bulkUpdating }
 									onClick={ applyBulk }
 								>
 									{ __( 'Apply', 'well-product-table' ) }
@@ -287,60 +352,88 @@ const Dashboard = ( { onEdit } ) => {
 									'well-product-table'
 								) }
 							>
-								<div className="prta-dashboard-table">
-									<div className="prta-dashboard-row prta-dashboard-head">
-										<CheckboxControl
-											__nextHasNoMarginBottom
-											label={ __(
-												'Select all tables on this page',
-												'well-product-table'
-											) }
-											className="prta-selection-checkbox"
-											checked={
-												tables.length > 0 &&
-												selected.length ===
-													tables.length
-											}
-											onChange={ ( checked ) =>
-												setSelected(
-													checked
-														? tables.map(
-																( table ) =>
-																	table.id
-														  )
-														: []
-												)
-											}
-										/>
-										<Text weight={ 500 }>
+								<div
+									className="prta-dashboard-table"
+									role="table"
+									aria-label={ __(
+										'Product tables',
+										'well-product-table'
+									) }
+								>
+									<div
+										className="prta-dashboard-row prta-dashboard-head"
+										role="row"
+									>
+										<div role="columnheader">
+											<CheckboxControl
+												__nextHasNoMarginBottom
+												label={ __(
+													'Select all tables on this page',
+													'well-product-table'
+												) }
+												className="prta-selection-checkbox"
+												checked={
+													tables.length > 0 &&
+													selected.length ===
+														tables.length
+												}
+												onChange={ ( checked ) =>
+													setSelected(
+														checked
+															? tables.map(
+																	( table ) =>
+																		table.id
+																)
+															: []
+													)
+												}
+											/>
+										</div>
+										<Text
+											role="columnheader"
+											weight={ 500 }
+										>
 											#
 											{ __( 'ID', 'well-product-table' ) }
 										</Text>
-										<Text weight={ 500 }>
+										<Text
+											role="columnheader"
+											weight={ 500 }
+										>
 											{ __(
 												'Table Name',
 												'well-product-table'
 											) }
 										</Text>
-										<Text weight={ 500 }>
+										<Text
+											role="columnheader"
+											weight={ 500 }
+										>
 											{ __(
 												'Status',
 												'well-product-table'
 											) }
 										</Text>
-										<Text weight={ 500 }>
+										<Text
+											role="columnheader"
+											weight={ 500 }
+										>
 											{ __(
 												'Display In',
 												'well-product-table'
 											) }
 										</Text>
-										<Text weight={ 500 }>
+										<Text
+											role="columnheader"
+											weight={ 500 }
+										>
 											{ __(
 												'Shortcode',
 												'well-product-table'
 											) }
 										</Text>
 										<Text
+											role="columnheader"
 											className="prta-dashboard-action"
 											weight={ 500 }
 										>
@@ -350,80 +443,93 @@ const Dashboard = ( { onEdit } ) => {
 											) }
 										</Text>
 									</div>
-									{ ! tables.length && (
-										<>
-											<Text>
-												{ __(
-													'No tables found.',
-													'well-product-table'
-												) }
-											</Text>
-										</>
-									) }
 									{ tables.map( ( table ) => {
 										const settings = getSettings( table );
 										const shortcode = `[product_table id="${ table.id }"]`;
 										return (
 											<div
 												className="prta-dashboard-row"
+												role="row"
 												key={ table.id }
 											>
-												<CheckboxControl
-													__nextHasNoMarginBottom
-													label={ sprintf(
-														/* translators: %s: table name. */
-														__(
-															'Select %s',
-															'well-product-table'
-														),
-														table.title?.raw ||
-															settings.tableName ||
-															String( table.id )
-													) }
-													className="prta-selection-checkbox"
-													checked={ selected.includes(
-														table.id
-													) }
-													onChange={ ( checked ) =>
-														setSelected(
-															checked
-																? [
-																		...selected,
-																		table.id,
-																  ]
-																: selected.filter(
-																		(
-																			id
-																		) =>
-																			id !==
-																			table.id
-																  )
-														)
-													}
-												/>
-												<Button
-													variant="link"
-													onClick={ () =>
-														onEdit( table.id )
-													}
-												>
-													#{ table.id }
-												</Button>
-												<Button
-													variant="link"
-													onClick={ () =>
-														onEdit( table.id )
-													}
-												>
-													{ table.title?.rendered ||
-														__(
-															'(no title)',
-															'well-product-table'
-														) }
-												</Button>
-												<span>
-													<ToggleControl
+												<div role="cell">
+													<CheckboxControl
 														__nextHasNoMarginBottom
+														label={ sprintf(
+															/* translators: %s: table name. */
+															__(
+																'Select %s',
+																'well-product-table'
+															),
+															table.title?.raw ||
+																settings.tableName ||
+																String(
+																	table.id
+																)
+														) }
+														className="prta-selection-checkbox"
+														checked={ selected.includes(
+															table.id
+														) }
+														onChange={ (
+															checked
+														) =>
+															setSelected(
+																checked
+																	? [
+																			...selected,
+																			table.id,
+																		]
+																	: selected.filter(
+																			(
+																				id
+																			) =>
+																				id !==
+																				table.id
+																		)
+															)
+														}
+													/>
+												</div>
+												<div role="cell">
+													<Button
+														variant="link"
+														onClick={ () =>
+															onEdit( table.id )
+														}
+													>
+														#{ table.id }
+													</Button>
+												</div>
+												<div role="cell">
+													<Button
+														variant="link"
+														onClick={ () =>
+															onEdit( table.id )
+														}
+													>
+														{ table.title
+															?.rendered ||
+															__(
+																'(no title)',
+																'well-product-table'
+															) }
+													</Button>
+												</div>
+												<span role="cell">
+													<FormToggle
+														aria-label={ sprintf(
+															/* translators: %s: table name. */
+															__(
+																'Published status for %s',
+																'well-product-table'
+															),
+															table.title?.raw ||
+																settings.tableName ||
+																String(
+																	table.id
+																)
+														) }
 														checked={
 															table.status ===
 															'publish'
@@ -435,7 +541,10 @@ const Dashboard = ( { onEdit } ) => {
 														}
 													/>
 												</span>
-												<div className="prta-dashboard-display">
+												<div
+													role="cell"
+													className="prta-dashboard-display"
+												>
 													{ settings.displayIn ===
 													'shop'
 														? SHOP_PAGE_OPTIONS.some(
@@ -443,7 +552,7 @@ const Dashboard = ( { onEdit } ) => {
 																	settings[
 																		key
 																	]
-														  )
+															)
 															? SHOP_PAGE_OPTIONS.filter(
 																	( [
 																		key,
@@ -451,7 +560,7 @@ const Dashboard = ( { onEdit } ) => {
 																		settings[
 																			key
 																		]
-															  ).map(
+																).map(
 																	( [
 																		key,
 																		label,
@@ -466,17 +575,20 @@ const Dashboard = ( { onEdit } ) => {
 																			}
 																		</span>
 																	)
-															  )
+																)
 															: __(
 																	'No pages selected',
 																	'well-product-table'
-															  )
+																)
 														: __(
 																'Shortcode',
 																'well-product-table'
-														  ) }
+															) }
 												</div>
-												<span className="prta-dashboard-shortcode">
+												<div
+													role="cell"
+													className="prta-dashboard-shortcode"
+												>
 													{ settings.displayIn !==
 														'shop' && (
 														<div className="prta-dashboard-copy">
@@ -508,17 +620,20 @@ const Dashboard = ( { onEdit } ) => {
 																		? __(
 																				'Copied',
 																				'well-product-table'
-																		  )
+																			)
 																		: __(
 																				'Copy shortcode',
 																				'well-product-table'
-																		  )
+																			)
 																}
-																onCopy={ () =>
+																onCopy={ () => {
 																	setHasCopied(
 																		table.id
-																	)
-																}
+																	);
+																	setCopyNotice(
+																		Date.now()
+																	);
+																} }
 																onFinishCopy={ () =>
 																	setHasCopied(
 																		null
@@ -527,8 +642,11 @@ const Dashboard = ( { onEdit } ) => {
 															/>
 														</div>
 													) }
-												</span>
-												<div className="prta-dashboard-action">
+												</div>
+												<div
+													role="cell"
+													className="prta-dashboard-action"
+												>
 													<DropdownMenu
 														icon="ellipsis"
 														label={ __(
@@ -582,6 +700,16 @@ const Dashboard = ( { onEdit } ) => {
 									} ) }
 								</div>
 							</div>
+							{ ! tables.length && (
+								<>
+									<Text>
+										{ __(
+											'No tables found.',
+											'well-product-table'
+										) }
+									</Text>
+								</>
+							) }
 							{ totalPages > 1 && (
 								<>
 									<Divider margin="5" />
@@ -621,11 +749,11 @@ const Dashboard = ( { onEdit } ) => {
 									pendingTable.title?.raw ||
 										pendingTable.title?.rendered ||
 										__( '(no title)', 'well-product-table' )
-							  )
+								)
 							: __(
 									'Are you sure you want to delete the selected tables? This cannot be undone.',
 									'well-product-table'
-							  ) }
+								) }
 					</p>
 					<HStack justify="flex-end" spacing={ 2 }>
 						<Button
