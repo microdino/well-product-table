@@ -16,10 +16,9 @@ import {
 	Spinner,
 	TextControl,
 	ToggleControl,
-	__experimentalHeading as Heading,
 	__experimentalNumberControl as NumberControl,
-	__experimentalText as Text,
 } from '@wordpress/components';
+import EditorSection from './EditorSection';
 import useSaveShortcut from './useSaveShortcut';
 
 const API_PATH = '/wp/v2/adpro_option';
@@ -399,16 +398,6 @@ const DynamicFieldList = ( { items, options, placeholder, onChange } ) => {
 	);
 };
 
-const Section = ( { title, description, children } ) => (
-	<section className="prta-editor-section">
-		<div className="prta-editor-section-heading">
-			<Heading level={ 4 }>{ title }</Heading>
-			{ description && <Text variant="muted">{ description }</Text> }
-		</div>
-		<div className="prta-editor-fields">{ children }</div>
-	</section>
-);
-
 export const TableSettingsFields = ( {
 	settings,
 	set,
@@ -417,7 +406,9 @@ export const TableSettingsFields = ( {
 } ) => (
 	<>
 		{ showProductFilter && (
-			<Section title={ __( 'Product Filter', 'well-product-table' ) }>
+			<EditorSection
+				title={ __( 'Product Filter', 'well-product-table' ) }
+			>
 				<div className="prta-editor-row">
 					<SelectControl
 						label={ __( 'Product Query', 'well-product-table' ) }
@@ -520,17 +511,17 @@ export const TableSettingsFields = ( {
 						) }
 					</div>
 				) }
-			</Section>
+			</EditorSection>
 		) }
-		<Section title={ __( 'Column', 'well-product-table' ) }>
+		<EditorSection title={ __( 'Column', 'well-product-table' ) }>
 			<DynamicFieldList
 				items={ settings.columns }
 				options={ COLUMN_OPTIONS }
 				placeholder={ __( 'Choose a Column', 'well-product-table' ) }
 				onChange={ ( value ) => set( 'columns', value ) }
 			/>
-		</Section>
-		<Section title={ __( 'Others', 'well-product-table' ) }>
+		</EditorSection>
+		<EditorSection title={ __( 'Others', 'well-product-table' ) }>
 			<ToggleControl
 				__nextHasNoMarginBottom
 				checked={ settings.quantitySelector }
@@ -577,8 +568,8 @@ export const TableSettingsFields = ( {
 				}
 				min={ 1 }
 			/>
-		</Section>
-		<Section
+		</EditorSection>
+		<EditorSection
 			title={ __( 'Search Filters', 'well-product-table' ) }
 			description={ __(
 				'Choose the filters to show above the table.',
@@ -685,8 +676,8 @@ export const TableSettingsFields = ( {
 					onChange={ ( value ) => set( 'sortDirection', value ) }
 				/>
 			</div>
-		</Section>
-		<Section
+		</EditorSection>
+		<EditorSection
 			title={ __( 'Content', 'well-product-table' ) }
 			description={ __(
 				'Set the length of product titles and descriptions.',
@@ -719,7 +710,7 @@ export const TableSettingsFields = ( {
 				}
 				min={ 0 }
 			/>
-		</Section>
+		</EditorSection>
 	</>
 );
 
@@ -935,26 +926,11 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 
 	return (
 		<Card
-			className="prta-editor-card prta-table-editor"
+			className="prta-editor-card"
 			style={ { margin: '20px 20px 20px 0' } }
 		>
 			<CardBody>
-				{ snackbar && (
-					<div className="prta-admin-snackbar">
-						<Snackbar
-							key={ snackbar.key }
-							className={ `adpro-snackbar is-${ snackbar.type }` }
-							explicitDismiss={ snackbar.type === 'error' }
-							onRemove={ () => setSnackbar( null ) }
-						>
-							{ snackbar.type === 'success'
-								? __( 'Success:', 'well-product-table' )
-								: __( 'Error:', 'well-product-table' ) }{ ' ' }
-							{ snackbar.message }
-						</Snackbar>
-					</div>
-				) }
-				<Section
+				<EditorSection
 					title={
 						activeTableId
 							? __( 'Edit Table', 'well-product-table' )
@@ -968,8 +944,10 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 						value={ settings.tableName }
 						onChange={ ( value ) => set( 'tableName', value ) }
 					/>
-				</Section>
-				<Section title={ __( 'Display In', 'well-product-table' ) }>
+				</EditorSection>
+				<EditorSection
+					title={ __( 'Display In', 'well-product-table' ) }
+				>
 					<RadioControl
 						label={ __( 'Display In', 'well-product-table' ) }
 						hideLabelFromVision
@@ -1092,12 +1070,27 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 							/>
 						</div>
 					) }
-				</Section>
+				</EditorSection>
 				<TableSettingsFields
 					settings={ settings }
 					set={ set }
 					showProductFilter={ settings.displayIn === 'shortcode' }
 				/>
+				{ snackbar && (
+					<div className="prta-admin-snackbar">
+						<Snackbar
+							key={ snackbar.key }
+							className={ `adpro-snackbar is-${ snackbar.type }` }
+							explicitDismiss={ snackbar.type === 'error' }
+							onRemove={ () => setSnackbar( null ) }
+						>
+							{ snackbar.type === 'success'
+								? __( 'Success:', 'well-product-table' )
+								: __( 'Error:', 'well-product-table' ) }{ ' ' }
+							{ snackbar.message }
+						</Snackbar>
+					</div>
+				) }
 			</CardBody>
 			<CardFooter className="prta-editor-save-bar">
 				<div className="prta-editor-save-actions">

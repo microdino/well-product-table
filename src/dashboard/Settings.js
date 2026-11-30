@@ -12,11 +12,10 @@ import {
 	Spinner,
 	TextControl,
 	ToggleControl,
-	__experimentalHeading as Heading,
 	__experimentalHStack as HStack,
 	__experimentalNumberControl as NumberControl,
-	__experimentalText as Text,
 } from '@wordpress/components';
+import EditorSection from './EditorSection';
 import useSaveShortcut from './useSaveShortcut';
 
 const customColorLabels = {
@@ -34,16 +33,6 @@ const getCustomPaletteStyle = ( colors ) =>
 			.filter( ( key ) => /^#[0-9a-f]{6}$/i.test( colors?.[ key ] ) )
 			.map( ( key ) => [ `--prta-${ key }`, colors[ key ] ] )
 	);
-
-const SettingsSection = ( { title, description, children } ) => (
-	<section className="prta-editor-section">
-		<div className="prta-editor-section-heading">
-			<Heading level={ 3 }>{ title }</Heading>
-			{ description && <Text variant="muted">{ description }</Text> }
-		</div>
-		<div className="prta-editor-fields">{ children }</div>
-	</section>
-);
 
 export const GlobalSettingsFields = ( {
 	settings,
@@ -63,13 +52,7 @@ export const GlobalSettingsFields = ( {
 	const customPaletteStyle = getCustomPaletteStyle( customColors );
 	return (
 		<>
-			<SettingsSection
-				title={ __( 'Add to Cart', 'well-product-table' ) }
-				description={ __(
-					'Customize the table’s purchase controls.',
-					'well-product-table'
-				) }
-			>
+			<EditorSection title={ __( 'Add to Cart', 'well-product-table' ) }>
 				<TextControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
@@ -133,13 +116,9 @@ export const GlobalSettingsFields = ( {
 						},
 					] }
 				/>
-			</SettingsSection>
-			<SettingsSection
+			</EditorSection>
+			<EditorSection
 				title={ __( 'Table Content', 'well-product-table' ) }
-				description={ __(
-					'Control table headings, product visibility, and content defaults.',
-					'well-product-table'
-				) }
 			>
 				{ toggle(
 					'hideTableHeading',
@@ -267,10 +246,8 @@ export const GlobalSettingsFields = ( {
 						set( 'emptyResultsMessage', value )
 					}
 				/>
-			</SettingsSection>
-			<SettingsSection
-				title={ __( 'Table Color', 'well-product-table' ) }
-			>
+			</EditorSection>
+			<EditorSection title={ __( 'Table Color', 'well-product-table' ) }>
 				<fieldset
 					className="prta-palette-options"
 					aria-label={ __(
@@ -338,7 +315,7 @@ export const GlobalSettingsFields = ( {
 						) }
 					</div>
 				) }
-			</SettingsSection>
+			</EditorSection>
 		</>
 	);
 };
@@ -436,12 +413,8 @@ const Settings = () => {
 						palettes={ localize.tablePalettes }
 						idPrefix="prta-table"
 					/>
-					<SettingsSection
+					<EditorSection
 						title={ __( 'Caching', 'well-product-table' ) }
-						description={ __(
-							'Configure caching.',
-							'well-product-table'
-						) }
 					>
 						<ToggleControl
 							__nextHasNoMarginBottom
@@ -466,8 +439,8 @@ const Settings = () => {
 							disabled={ ! settings.enableCaching }
 							onChange={ ( v ) => set( 'cacheDuration', v ) }
 						/>
-					</SettingsSection>
-					<SettingsSection
+					</EditorSection>
+					<EditorSection
 						title={ __( 'Data Remove', 'well-product-table' ) }
 					>
 						<CheckboxControl
@@ -491,7 +464,7 @@ const Settings = () => {
 								}
 							} }
 						/>
-					</SettingsSection>
+					</EditorSection>
 				</fieldset>
 			</CardBody>
 			<CardFooter className="prta-editor-save-bar">
