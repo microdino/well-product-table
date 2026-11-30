@@ -35,7 +35,7 @@ class Options {
     public function plugin_action_links_callback($links) {
         $links['prta_options'] =
             '<a href="' .
-            esc_url(admin_url('admin.php?page=prta-dashboard')) .
+            esc_url(admin_url('edit.php?post_type=product&page=prta-dashboard')) .
             '">' .
             esc_html__('Options', 'well-product-table') .
             '</a>';

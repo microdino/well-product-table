@@ -14,6 +14,7 @@ function add_action() {}
 function do_action($hook) {
     $GLOBALS['actions'][] = $hook;
 }
+function is_rtl() { return false; }
 function wp_enqueue_style($handle) {
     $GLOBALS['styles'][] = $handle;
 }
@@ -253,8 +254,8 @@ $cart->register_routes();
 $settings_route = $routes['prta/v1/settings'];
 check(is_callable($settings_route['callback']), 'Settings route missing');
 check(
-    $settings_route['callback'](new TestRequest('GET'))['productsPerPage'] ===
-        20,
+    $settings_route['callback'](new TestRequest('GET'))['productsPerPage'] === 20 &&
+        $settings_route['callback'](new TestRequest('GET'))['tableColorPalette'] === 'classic',
     'Settings defaults',
 );
 $saved = $settings_route['callback'](
@@ -263,10 +264,12 @@ $saved = $settings_route['callback'](
         'hideTableHeading' => true,
         'showTableFooter' => true,
         'productsPerPage' => 25,
+        'tableColorPalette' => 'forest',
     ]),
 );
 check(
-    $saved['productsPerPage'] === 25 && !$saved['showSearchBox'],
+    $saved['productsPerPage'] === 25 && !$saved['showSearchBox'] &&
+        $saved['tableColorPalette'] === 'forest',
     'Settings save',
 );
 $fail_options_write = true;
@@ -280,6 +283,10 @@ foreach (
         ['productsPerPage' => 0],
         ['showSearchBox' => 'false'],
         ['addToCartLocation' => 'side'],
+        ['tableColorPalette' => 'unknown'],
+        ['tableColorPalette' => null],
+        ['tableCustomColors' => ['accent' => 'red']],
+        ['tableCustomColors' => ['unknown' => '#abcdef']],
     ]
     as $invalid
 ) {
@@ -424,11 +431,12 @@ $_GET = [
 ];
 $html = $shortcode->register_shortcode_callback(['id' => 7]);
 check(
-    $styles === ['prta-frontend-style'] && $scripts === ['prta-frontend-script'] &&
+    $styles === ['prta-table-palettes', 'prta-frontend-style'] && $scripts === ['prta-frontend-script'] &&
         DONOTCACHEPAGE && $nocache_called && $wpfc_excluded &&
         in_array('litespeed_control_set_nocache', $actions, true),
     'Table rendering loads scoped assets and signals page-cache exclusions',
 );
+check(strpos($html, 'data-prta-palette="forest"') !== false, 'Table uses the saved palette');
 $fail_product_query = true;
 $options['prta_cart_settings']['enableCaching'] = false;
 $failure_html = $shortcode->register_shortcode_callback(['id' => 7]);
@@ -437,7 +445,7 @@ check(
     strpos($failure_html, 'The product table could not be loaded.') !== false &&
         strpos($failure_html, 'Simulated WooCommerce query failure') === false &&
         $logged_errors === ['well-product-table'] &&
-        count($styles) === 1 && count($scripts) === 1,
+        count($styles) === 2 && count($scripts) === 1,
     'Query failures are logged without exposing internal details or re-enqueueing assets',
 );
 check(
@@ -525,7 +533,7 @@ check(!$styles && !$scripts, 'Admin assets require the correct screen and capabi
 $can_manage_options = true;
 $init->admin_scripts_callback('product_page_prta-dashboard');
 check(
-    $styles === ['prta-editor-css', 'wp-components'] &&
+    $styles === ['prta-table-palettes', 'prta-components', 'prta-editor-css'] &&
         $scripts === ['prta-editor-script'],
     'Authorized table admin loads its own editor assets',
 );
@@ -543,7 +551,36 @@ $html = $shortcode->register_shortcode_callback(['id' => 8]);
 check(
     $price_reads === 1 &&
         strpos($html, '<tr data-price="4.25">') !== false &&
-        strpos($html, '<span class="prta-line-total" data-price="4.25">$4.25</span>') !== false,
+        strpos($html, '<bdi class="prta-line-total" data-price="4.25">$4.25</bdi>') !== false,
     'Product row and total cell share one display-price lookup',
+);
+$saved = $settings_route['callback'](
+    new TestRequest('POST', [
+        'tableColorPalette' => 'custom',
+        'tableCustomColors' => ['accent' => '#A52341', 'surface' => '#fafafa', 'border' => '#989898'],
+    ]),
+);
+check(
+    $saved['tableCustomColors']['accent'] === '#a52341' &&
+        $saved['tableCustomColors']['text'] === '#202733',
+    'Custom table colors are normalized and merged with defaults',
+);
+$html = $shortcode->register_shortcode_callback(['id' => 8]);
+check(
+    strpos($html, 'data-prta-palette="custom"') !== false &&
+        strpos($html, '--prta-accent:#a52341;') !== false &&
+        strpos($html, '--prta-surface:#fafafa;') !== false &&
+        strpos($html, '--prta-border:#989898;') !== false,
+    'Custom table colors are applied to the storefront table',
+);
+$saved = $settings_route['callback'](
+    new TestRequest('POST', ['tableColorPalette' => 'classic']),
+);
+$html = $shortcode->register_shortcode_callback(['id' => 8]);
+check(
+    $saved['tableCustomColors']['accent'] === '#a52341' &&
+        strpos($html, 'data-prta-palette="classic"') !== false &&
+        strpos($html, '--prta-accent:#a52341;') === false,
+    'Presets keep custom colors saved without applying them',
 );
 echo "Smoke tests passed: settings, invalid input, table save, missing table, empty results, labels, responsive and focus rules, feature interactions.\n";

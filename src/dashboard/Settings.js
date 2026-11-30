@@ -19,6 +19,15 @@ import {
 } from '@wordpress/components';
 import useSaveShortcut from './useSaveShortcut';
 
+const customColorLabels = {
+	surface: __( 'Table background', 'well-product-table' ),
+	subtle: __( 'Header and highlight background', 'well-product-table' ),
+	text: __( 'Table text', 'well-product-table' ),
+	border: __( 'Table border', 'well-product-table' ),
+	accent: __( 'Buttons and links', 'well-product-table' ),
+	'on-accent': __( 'Button text', 'well-product-table' ),
+};
+
 const SettingsSection = ( { title, description, children } ) => (
 	<section className="prta-editor-section">
 		<div className="prta-editor-section-heading">
@@ -66,7 +75,17 @@ const Settings = () => {
 				method: 'POST',
 				data: settings,
 			} );
-			setSettings( saved );
+			setSettings( ( current ) => ( {
+				...current,
+				...saved,
+				// Preserve edits made after this request started.
+				...Object.fromEntries(
+					Object.entries( current ).filter(
+						( [ key, value ] ) =>
+							! Object.is( value, settings[ key ] )
+					)
+				),
+			} ) );
 			setNotice( {
 				status: 'success',
 				message: __( 'Settings saved.', 'well-product-table' ),
@@ -91,6 +110,13 @@ const Settings = () => {
 		/>
 	);
 	const canSave = ready && ! loading;
+	const customColors = settings.tableCustomColors ?? {};
+	const customPaletteStyle = Object.fromEntries(
+		Object.entries( customColors ).map( ( [ key, value ] ) => [
+			`--prta-${ key }`,
+			value,
+		] )
+	);
 	useSaveShortcut( saveSettings, canSave, saving || confirmDataRemoval );
 	return (
 		<Card
@@ -109,9 +135,9 @@ const Settings = () => {
 						</Snackbar>
 					</div>
 				) }
-				{ loading && <Spinner /> }
+				{ loading && <Spinner className="prta-admin-spinner" /> }
 				<fieldset
-					disabled={ loading || saving || ! ready }
+					disabled={ loading || ! ready }
 					style={ { border: 0, margin: 0, padding: 0, minWidth: 0 } }
 				>
 					<SettingsSection
@@ -347,6 +373,89 @@ const Settings = () => {
 						/>
 					</SettingsSection>
 					<SettingsSection
+						title={ __( 'Table Color', 'well-product-table' ) }
+					>
+						<fieldset
+							className="prta-palette-options"
+							aria-label={ __(
+								'Table color palette',
+								'well-product-table'
+							) }
+						>
+							{ Object.entries( localize.tablePalettes ).map(
+								( [ palette, name ] ) => (
+									<label
+										className="prta-palette-option"
+										htmlFor={ `prta-table-palette-${ palette }` }
+										key={ palette }
+									>
+										<span
+											className="prta-color-palette prta-palette-preview"
+											data-prta-palette={ palette }
+											style={
+												palette === 'custom'
+													? customPaletteStyle
+													: undefined
+											}
+											aria-hidden="true"
+										/>
+										<span className="prta-palette-label">
+											<input
+												id={ `prta-table-palette-${ palette }` }
+												type="radio"
+												name="prta-table-color"
+												value={ palette }
+												checked={
+													( settings.tableColorPalette ??
+														'classic' ) === palette
+												}
+												onChange={ () =>
+													set(
+														'tableColorPalette',
+														palette
+													)
+												}
+											/>
+											{ name }
+										</span>
+									</label>
+								)
+							) }
+						</fieldset>
+						{ settings.tableColorPalette === 'custom' && (
+							<div className="prta-custom-colors">
+								{ Object.entries( customColorLabels ).map(
+									( [ key, label ] ) => (
+										<label
+											key={ key }
+											htmlFor={ `prta-custom-color-${ key }` }
+										>
+											<input
+												id={ `prta-custom-color-${ key }` }
+												type="color"
+												value={ customColors[ key ] }
+												onChange={ ( event ) => {
+													const { value } =
+														event.target;
+													setSettings(
+														( current ) => ( {
+															...current,
+															tableCustomColors: {
+																...current.tableCustomColors,
+																[ key ]: value,
+															},
+														} )
+													);
+												} }
+											/>
+											{ label }
+										</label>
+									)
+								) }
+							</div>
+						) }
+					</SettingsSection>
+					<SettingsSection
 						title={ __( 'Caching', 'well-product-table' ) }
 						description={ __(
 							'Configure caching.',
@@ -399,6 +508,7 @@ const Settings = () => {
 			</CardBody>
 			<CardFooter className="prta-editor-save-bar">
 				<Button
+					type="button"
 					icon="saved"
 					variant="primary"
 					isBusy={ saving }

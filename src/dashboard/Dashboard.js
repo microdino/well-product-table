@@ -59,14 +59,16 @@ const Dashboard = ( { onEdit } ) => {
 	const [ pendingDelete, setPendingDelete ] = useState( [] );
 	const [ deleting, setDeleting ] = useState( false );
 	const [ bulkUpdating, setBulkUpdating ] = useState( false );
-	const listRequest = useRef( 0 );
+	const [ updatingStatuses, setUpdatingStatuses ] = useState( new Set() );
+	const listRequest = useRef( null );
 	const pendingTable =
 		pendingDelete.length === 1
 			? tables.find( ( table ) => table.id === pendingDelete[ 0 ] )
 			: null;
 
 	const loadTables = async () => {
-		const request = ++listRequest.current;
+		const request = { updatedStatuses: new Map() };
+		listRequest.current = request;
 		setLoading( true );
 		setError( '' );
 		try {
@@ -80,7 +82,16 @@ const Dashboard = ( { onEdit } ) => {
 			if ( request !== listRequest.current ) {
 				return;
 			}
-			setTables( result );
+			setTables(
+				result.map( ( table ) =>
+					request.updatedStatuses.has( table.id )
+						? {
+								...table,
+								status: request.updatedStatuses.get( table.id ),
+							}
+						: table
+				)
+			);
 			setTotalPages(
 				Number( response.headers.get( 'X-WP-TotalPages' ) ) || 1
 			);
@@ -110,15 +121,24 @@ const Dashboard = ( { onEdit } ) => {
 	}, [ page, search ] );
 
 	const updateStatus = async ( table ) => {
+		const { id } = table;
+		setUpdatingStatuses( ( current ) => new Set( current ).add( id ) );
+		setError( '' );
 		try {
-			await wp.apiFetch( {
-				path: `${ API_PATH }/${ table.id }`,
+			const { status } = await wp.apiFetch( {
+				path: `${ API_PATH }/${ id }`,
 				method: 'POST',
 				data: {
 					status: table.status === 'publish' ? 'draft' : 'publish',
 				},
 			} );
-			loadTables();
+			// Keep a concurrent search or page response from restoring the old status.
+			listRequest.current?.updatedStatuses.set( id, status );
+			setTables( ( current ) =>
+				current.map( ( row ) =>
+					row.id === id ? { ...row, status } : row
+				)
+			);
 		} catch ( requestError ) {
 			setError(
 				requestError?.message ||
@@ -127,6 +147,12 @@ const Dashboard = ( { onEdit } ) => {
 						'well-product-table'
 					)
 			);
+		} finally {
+			setUpdatingStatuses( ( current ) => {
+				const remaining = new Set( current );
+				remaining.delete( id );
+				return remaining;
+			} );
 		}
 	};
 	const copyTable = async ( table ) => {
@@ -305,6 +331,9 @@ const Dashboard = ( { onEdit } ) => {
 									variant="primary"
 									disabled={
 										bulkUpdating ||
+										selected.some( ( id ) =>
+											updatingStatuses.has( id )
+										) ||
 										! bulkAction ||
 										! selected.length
 									}
@@ -340,7 +369,7 @@ const Dashboard = ( { onEdit } ) => {
 						</Notice>
 					) }
 					{ loading ? (
-						<Spinner />
+						<Spinner className="prta-admin-spinner" />
 					) : (
 						<>
 							<div
@@ -516,7 +545,10 @@ const Dashboard = ( { onEdit } ) => {
 															) }
 													</Button>
 												</div>
-												<span role="cell">
+												<div
+													role="cell"
+													className="prta-dashboard-status"
+												>
 													<FormToggle
 														aria-label={ sprintf(
 															/* translators: %s: table name. */
@@ -534,13 +566,20 @@ const Dashboard = ( { onEdit } ) => {
 															table.status ===
 															'publish'
 														}
+														disabled={
+															updatingStatuses.has(
+																table.id
+															) ||
+															bulkUpdating ||
+															deleting
+														}
 														onChange={ () =>
 															updateStatus(
 																table
 															)
 														}
 													/>
-												</span>
+												</div>
 												<div
 													role="cell"
 													className="prta-dashboard-display"

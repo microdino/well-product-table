@@ -1,0 +1,54 @@
+:where(.prta-color-palette) {
+	--prta-surface: #fff;
+	--prta-subtle: #f6f7f9;
+	--prta-text: #202733;
+	--prta-muted: #596373;
+	--prta-border: #dce1e7;
+	--prta-accent: #243b53;
+	--prta-on-accent: #fff;
+	--prta-focus: #2563eb;
+}
+
+:where(.prta-color-palette[data-prta-palette="ocean"]) {
+	--prta-surface: #f9fdff;
+	--prta-subtle: #e1f2f9;
+	--prta-text: #163342;
+	--prta-muted: #425e6b;
+	--prta-border: #b9dbe8;
+	--prta-accent: #075674;
+	--prta-focus: #0369a1;
+}
+
+:where(.prta-color-palette[data-prta-palette="forest"]) {
+	--prta-surface: #fcfefb;
+	--prta-subtle: #e7f2e5;
+	--prta-text: #213b2a;
+	--prta-muted: #4a604e;
+	--prta-border: #c1d8c0;
+	--prta-accent: #255b3b;
+	--prta-focus: #207044;
+}
+
+:where(.prta-color-palette[data-prta-palette="plum"]) {
+	--prta-surface: #fefbff;
+	--prta-subtle: #f2e8f7;
+	--prta-text: #38253f;
+	--prta-muted: #624b6c;
+	--prta-border: #dac5e4;
+	--prta-accent: #633878;
+	--prta-focus: #7e3ea0;
+}
+
+:where(.prta-color-palette[data-prta-palette="terracotta"]) {
+	--prta-surface: #fffbf7;
+	--prta-subtle: #fae9df;
+	--prta-text: #422c24;
+	--prta-muted: #694f40;
+	--prta-border: #e8ccbd;
+	--prta-accent: #863d29;
+	--prta-focus: #a3452b;
+}
+
+:where(.prta-color-palette[data-prta-palette="custom"]) {
+	--prta-muted: var(--prta-text);
+}

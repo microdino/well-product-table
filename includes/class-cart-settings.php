@@ -37,6 +37,8 @@ class CartSettings {
             'productsPerPage' => 20,
             'paginationType' => 'default',
             'showSearchBox' => true,
+            'tableColorPalette' => 'classic',
+            'tableCustomColors' => self::custom_color_defaults(),
             'deleteDataOnUninstall' => false,
             'enableCaching' => false,
             'cacheDuration' => 10,
@@ -45,7 +47,60 @@ class CartSettings {
 
     public static function get() {
         $saved = get_option('prta_cart_settings', []);
-        return wp_parse_args(is_array($saved) ? $saved : [], self::defaults());
+        $settings = wp_parse_args(is_array($saved) ? $saved : [], self::defaults());
+        if (!self::is_table_palette($settings['tableColorPalette'])) {
+            $settings['tableColorPalette'] = 'classic';
+        }
+        $custom_colors = $settings['tableCustomColors'];
+        $settings['tableCustomColors'] = self::custom_color_defaults();
+        if (is_array($custom_colors)) {
+            foreach ($settings['tableCustomColors'] as $key => $default) {
+                if (self::is_table_color($custom_colors[$key] ?? null)) {
+                    $settings['tableCustomColors'][$key] = $custom_colors[$key];
+                }
+            }
+        }
+        return $settings;
+    }
+
+    public static function table_palettes() {
+        return [
+            'classic' => __('Classic', 'well-product-table'),
+            'ocean' => __('Ocean', 'well-product-table'),
+            'forest' => __('Forest', 'well-product-table'),
+            'plum' => __('Plum', 'well-product-table'),
+            'terracotta' => __('Earthy', 'well-product-table'),
+            'custom' => __('Custom', 'well-product-table'),
+        ];
+    }
+
+    private static function custom_color_defaults() {
+        return [
+            'surface' => '#ffffff',
+            'subtle' => '#f6f7f9',
+            'text' => '#202733',
+            'border' => '#dce1e7',
+            'accent' => '#243b53',
+            'on-accent' => '#ffffff',
+        ];
+    }
+
+    private static function is_table_color($value) {
+        return is_string($value) && 1 === preg_match('/\A#[0-9a-fA-F]{6}\z/', $value);
+    }
+
+    private static function is_table_palette($value) {
+        return is_string($value) && isset(self::table_palettes()[$value]);
+    }
+
+    public static function enqueue_palette_styles() {
+        $path = 'assets/css/table-palettes.css';
+        wp_enqueue_style(
+            'prta-table-palettes',
+            PRTA_URL . $path,
+            [],
+            filemtime(PRTA_PATH . $path),
+        );
     }
 
     /** Cache product IDs and pagination only; prices, stock, forms and nonces stay fresh. */
@@ -190,6 +245,33 @@ class CartSettings {
                             );
                         }
                         $settings['paginationType'] = $values['paginationType'];
+                    }
+                    if (array_key_exists('tableColorPalette', $values)) {
+                        if (!self::is_table_palette($values['tableColorPalette'])) {
+                            return new \WP_Error(
+                                'prta_invalid_table_palette',
+                                __('Select a valid table color palette.', 'well-product-table'),
+                                ['status' => 400],
+                            );
+                        }
+                        $settings['tableColorPalette'] = $values['tableColorPalette'];
+                    }
+                    if (array_key_exists('tableCustomColors', $values)) {
+                        $colors = $values['tableCustomColors'];
+                        $invalid_color = new \WP_Error(
+                            'prta_invalid_table_color',
+                            __('Choose valid colors for the custom table palette.', 'well-product-table'),
+                            ['status' => 400],
+                        );
+                        if (!is_array($colors)) {
+                            return $invalid_color;
+                        }
+                        foreach ($colors as $key => $value) {
+                            if (!isset($settings['tableCustomColors'][$key]) || !self::is_table_color($value)) {
+                                return $invalid_color;
+                            }
+                            $settings['tableCustomColors'][$key] = strtolower($value);
+                        }
                     }
                     if (array_key_exists('dateFormat', $values)) {
                         if (

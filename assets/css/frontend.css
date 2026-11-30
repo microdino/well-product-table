@@ -1,14 +1,6 @@
 /* All styles stay inside the shortcode. Override these tokens on .prta-wrapper
    to match a theme's palette; typography follows the surrounding content. */
 .prta-wrapper {
-	--prta-surface: #fff;
-	--prta-subtle: #f6f7f9;
-	--prta-text: #202733;
-	--prta-muted: #596373;
-	--prta-border: #dce1e7;
-	--prta-accent: #243b53;
-	--prta-on-accent: #fff;
-	--prta-focus: #2563eb;
 	--prta-radius: 5px;
 	container-type: inline-size;
 	isolation: isolate;
@@ -121,6 +113,9 @@
 	background-repeat: no-repeat;
 	background-position: right 12px center;
 	background-size: 16px;
+}
+.prta-wrapper .prta-filters select:dir(rtl) {
+	background-position: left 12px center;
 }
 .prta-wrapper input::placeholder {
 	color: var(--prta-muted);
@@ -368,7 +363,7 @@
 	white-space: nowrap;
 }
 .prta-wrapper .prta-table .prta-column-buy {
-	text-align: right;
+	text-align: end;
 }
 .prta-wrapper .prta-buy-controls {
 	display: flex;
@@ -391,7 +386,8 @@
 	min-width: 85px;
 	max-width: 140px;
 	min-height: 32px;
-	padding: 4px 20px 4px 7px;
+	padding-block: 4px;
+	padding-inline: 7px 20px;
 	font-size: 13px;
 }
 .prta-wrapper input.prta-qty {
@@ -422,7 +418,7 @@
 	justify-content: flex-end;
 	gap: 12px;
 	width: 100%;
-	text-align: right;
+	text-align: end;
 }
 .prta-wrapper .prta-bulk-actions {
 	display: flex;
@@ -469,6 +465,9 @@
 	align-items: center;
 	min-height: 1px;
 }
+.prta-wrapper .prta-infinite-status {
+	flex-basis: 100%;
+}
 .prta-wrapper .prta-infinite-error {
 	box-sizing: border-box;
 	flex-basis: 100%;
@@ -481,7 +480,7 @@
 	display: block;
 	width: 20px;
 	height: 20px;
-	margin: 10px;
+	margin: 10px auto;
 	border: 2px solid var(--prta-border);
 	border-top-color: var(--prta-accent);
 	border-radius: 50%;
@@ -531,7 +530,7 @@
 .prta-wrapper ul.page-numbers li::before {
 	content: none;
 }
-.prta-wrapper ul.page-numbers :is(a, span) {
+.prta-wrapper ul.page-numbers :is(a, span):not(.prta-pagination-arrow) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -551,6 +550,12 @@
 .prta-wrapper ul.page-numbers :is(.prev, .next) {
 	font-size: 20px;
 	line-height: 1;
+}
+.prta-wrapper .prta-pagination-arrow {
+	display: inline-block;
+}
+.prta-wrapper .page-numbers a:dir(rtl) .prta-pagination-arrow {
+	transform: scaleX(-1);
 }
 .prta-wrapper ul.page-numbers .prta-sr-only {
 	min-width: 0;

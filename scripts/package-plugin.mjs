@@ -52,7 +52,11 @@ function addDirectory( directory ) {
 		withFileTypes: true,
 	} ) ) {
 		const path = join( directory, entry.name );
-		if ( entry.name.startsWith( '.' ) || path.endsWith( '.js.map' ) ) {
+		if (
+			entry.name.startsWith( '.' ) ||
+			path.endsWith( '.js.map' ) ||
+			path.endsWith( '.css.map' )
+		) {
 			continue;
 		}
 		if ( entry.isDirectory() ) {

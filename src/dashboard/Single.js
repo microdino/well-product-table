@@ -161,7 +161,7 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 		return Number( text.match( /\(#(\d+)\)$/ )?.[ 1 ] || 0 );
 	};
 	return (
-		<div>
+		<div className="prta-query-picker">
 			<FormTokenField
 				label={ label }
 				placeholder={
@@ -406,11 +406,11 @@ const Section = ( { title, description, children } ) => (
 const Single = ( { tableId, onTableIdResolved } ) => {
 	const [ settings, setSettings ] = useState( defaults );
 	const [ activeTableId, setActiveTableId ] = useState( tableId );
-	const [ postStatus, setPostStatus ] = useState( 'publish' );
+	const [ postStatus, setPostStatus ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ loadAttempt, setLoadAttempt ] = useState( 0 );
-	const [ saving, setSaving ] = useState( false );
+	const [ savingStatus, setSavingStatus ] = useState( null );
 	const [ snackbar, setSnackbar ] = useState( null );
 	const [ copied, setCopied ] = useState( false );
 	const set = ( key, value ) =>
@@ -440,7 +440,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 				};
 				if ( ! post ) {
 					setSettings( tableDefaults );
-					setPostStatus( 'publish' );
+					setPostStatus( null );
 					return;
 				}
 				setPostStatus( post.status );
@@ -498,7 +498,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 		};
 	}, [ tableId, loadAttempt ] );
 
-	const saveSettings = async () => {
+	const saveSettings = async ( status ) => {
 		if ( ! settings.tableName.trim() ) {
 			setSnackbar( {
 				type: 'error',
@@ -519,7 +519,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 			} );
 			return;
 		}
-		setSaving( true );
+		setSavingStatus( status );
 		setSnackbar( null );
 		try {
 			const path = activeTableId
@@ -531,10 +531,11 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 				data: {
 					title: settings.tableName.trim(),
 					content: JSON.stringify( settings ),
-					status: postStatus,
+					status,
 				},
 			} );
 			setActiveTableId( savedPost.id );
+			setPostStatus( savedPost.status );
 			onTableIdResolved?.( savedPost.id );
 			setSnackbar( {
 				type: 'success',
@@ -550,15 +551,26 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 					__( 'Unable to save table.', 'well-product-table' ),
 			} );
 		} finally {
-			setSaving( false );
+			setSavingStatus( null );
 		}
 	};
 
 	useSaveShortcut(
-		saveSettings,
+		() => saveSettings( postStatus ),
 		Boolean( activeTableId ) && ! loading && ! loadError,
-		saving
+		Boolean( savingStatus )
 	);
+
+	const statusLabels = {
+		publish: __( 'Published', 'well-product-table' ),
+		draft: __( 'Draft', 'well-product-table' ),
+		pending: __( 'Pending review', 'well-product-table' ),
+		private: __( 'Private', 'well-product-table' ),
+		future: __( 'Scheduled', 'well-product-table' ),
+	};
+	const statusLabel = postStatus
+		? statusLabels[ postStatus ] || postStatus
+		: __( 'Unsaved', 'well-product-table' );
 
 	const shortcode = activeTableId
 		? `[product_table id="${ activeTableId }"]`
@@ -580,7 +592,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 			>
 				<CardBody>
 					{ loading ? (
-						<Spinner />
+						<Spinner className="prta-admin-spinner" />
 					) : (
 						<>
 							<Notice status="error" isDismissible={ false }>
@@ -603,7 +615,7 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 
 	return (
 		<Card
-			className="prta-editor-card"
+			className="prta-editor-card prta-table-editor"
 			style={ { margin: '20px 20px 20px 0' } }
 		>
 			<CardBody>
@@ -1114,17 +1126,37 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 				</Section>
 			</CardBody>
 			<CardFooter className="prta-editor-save-bar">
-				<Button
-					icon="saved"
-					variant="primary"
-					onClick={ saveSettings }
-					isBusy={ saving }
-					disabled={ saving }
-				>
-					{ saving
-						? __( 'Saving…', 'well-product-table' )
-						: __( 'Save Table', 'well-product-table' ) }
-				</Button>
+				<div className="prta-editor-save-actions">
+					<div className="prta-editor-draft-actions">
+						<span
+							className="prta-editor-status"
+							data-status={ postStatus }
+							role="status"
+						>
+							{ sprintf(
+								/* translators: %s: the table's current publication status. */
+								__( 'Status: %s', 'well-product-table' ),
+								statusLabel
+							) }
+						</span>
+						<Button
+							variant="secondary"
+							onClick={ () => saveSettings( 'draft' ) }
+							isBusy={ savingStatus === 'draft' }
+							disabled={ Boolean( savingStatus ) }
+						>
+							{ __( 'Save as Draft', 'well-product-table' ) }
+						</Button>
+					</div>
+					<Button
+						variant="primary"
+						onClick={ () => saveSettings( 'publish' ) }
+						isBusy={ savingStatus === 'publish' }
+						disabled={ Boolean( savingStatus ) }
+					>
+						{ __( 'Save & Published', 'well-product-table' ) }
+					</Button>
+				</div>
 			</CardFooter>
 		</Card>
 	);

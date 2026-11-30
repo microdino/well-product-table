@@ -72,10 +72,11 @@ class Shortcode {
             nocache_headers();
         }
 
+        CartSettings::enqueue_palette_styles();
         wp_enqueue_style(
             'prta-frontend-style',
             PRTA_URL . 'assets/css/frontend.css',
-            [],
+            ['prta-table-palettes'],
             filemtime(PRTA_PATH . 'assets/css/frontend.css'),
         );
         wp_enqueue_script(
@@ -675,13 +676,15 @@ class Shortcode {
                     esc_url($product->get_permalink()) .
                     '"' .
                     ('name' === $column ? ' title="' . esc_attr($label) . '"' : '') .
+                    '><bdi' .
+                    ('id' === $column ? ' dir="ltr"' : '') .
                     '>' .
                     esc_html(
                         $title_length
                             ? wp_trim_words($label, $title_length, '…')
                             : $label,
                     ) .
-                    '</a>';
+                    '</bdi></a>';
             case 'description':
                 return $settings['descriptionLength']
                     ? esc_html(
@@ -773,11 +776,11 @@ class Shortcode {
             case 'price':
                 return wp_kses_post($product->get_price_html());
             case 'total':
-                return '<span class="prta-line-total" data-price="' .
+                return '<bdi class="prta-line-total" data-price="' .
                     esc_attr($row_price) .
                     '">' .
                     wp_kses_post(wc_price($row_price)) .
-                    '</span>';
+                    '</bdi>';
             case 'categories':
                 return wp_kses_post(wc_get_product_category_list($taxonomy_id));
             case 'tags':
@@ -1362,12 +1365,19 @@ class Shortcode {
         $instance_id = wp_unique_id('prta-' . $table_id . '-');
         $cart_form_id = $instance_id . '-cart';
         $filter_hint_id = $instance_id . '-filter-hint';
+        $palette = $settings['cartSettings']['tableColorPalette'];
+        $custom_color_style = '';
+        if ('custom' === $palette) {
+            foreach ($settings['cartSettings']['tableCustomColors'] as $token => $color) {
+                $custom_color_style .= '--prta-' . $token . ':' . $color . ';';
+            }
+        }
         ob_start();
         ?>
-		<div class="prta-wrapper<?php echo $settings['cartSettings']['stickyHeader'] &&
+		<div class="prta-wrapper prta-color-palette<?php echo $settings['cartSettings']['stickyHeader'] &&
   !$settings['cartSettings']['hideTableHeading']
       ? ' prta-has-sticky-header'
-      : ''; ?>" id="<?php echo esc_attr($instance_id); ?>" data-prta-source="<?php echo esc_attr($table_id . ($attributes['archive'] ? '-archive' : '')); ?>">
+      : ''; ?>" id="<?php echo esc_attr($instance_id); ?>" data-prta-source="<?php echo esc_attr($table_id . ($attributes['archive'] ? '-archive' : '')); ?>" data-prta-palette="<?php echo esc_attr($palette); ?>"<?php if ('' !== $custom_color_style): ?> style="<?php echo esc_attr($custom_color_style); ?>"<?php endif; ?>>
 			<?php if (WC()->session) {
         wc_print_notices();
     } ?>
@@ -1541,11 +1551,11 @@ if (
             'total' => $results->max_num_pages,
             'type' => 'list',
             'prev_text' =>
-                '&larr;<span class="prta-sr-only">' .
+                '<span class="prta-pagination-arrow" dir="ltr" aria-hidden="true">&larr;</span><span class="prta-sr-only">' .
                 esc_html__('Previous', 'well-product-table') .
                 '</span>',
             'next_text' =>
-                '&rarr;<span class="prta-sr-only">' .
+                '<span class="prta-pagination-arrow" dir="ltr" aria-hidden="true">&rarr;</span><span class="prta-sr-only">' .
                 esc_html__('Next', 'well-product-table') .
                 '</span>',
         ]),

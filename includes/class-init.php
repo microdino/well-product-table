@@ -181,10 +181,18 @@ class Init {
             ) &&
             current_user_can('manage_options')
         ) {
+            CartSettings::enqueue_palette_styles();
+            $components_css = is_rtl() ? 'assets/css/components-rtl.css' : 'assets/css/components.css';
+            wp_enqueue_style(
+                'prta-components',
+                PRTA_URL . $components_css,
+                [],
+                md5_file(PRTA_PATH . $components_css),
+            );
             wp_enqueue_style(
                 'prta-editor-css',
                 PRTA_URL . 'assets/css/backend.css',
-                [],
+                ['prta-components', 'prta-table-palettes'],
                 md5_file(PRTA_PATH . 'assets/css/backend.css'),
             );
             wp_enqueue_script(
@@ -197,8 +205,8 @@ class Init {
             wp_localize_script('prta-editor-script', 'localize', [
                 'url' => PRTA_URL,
                 'version' => PRTA_VER,
+                'tablePalettes' => CartSettings::table_palettes(),
             ]);
-            wp_enqueue_style('wp-components');
             wp_set_script_translations(
                 'prta-editor-script',
                 'well-product-table',
