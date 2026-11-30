@@ -12,10 +12,11 @@ Create searchable WooCommerce product tables with a shortcode or display them on
 
 == Description ==
 
-Well Product Table lets you build tables for WooCommerce products. Choose the columns, products, sort order, filters, and purchase controls for each table. Display a table with a shortcode or use it on selected WooCommerce shop and product archive pages.
+Well Product Table lets you build tables for WooCommerce products. Choose the columns, products, sort order, filters, and purchase controls for each table. Insert a Product Table block in the block editor, display a saved table with a shortcode, or use a saved table on selected WooCommerce shop and product archive pages.
 
 Features include:
 
+* Insert **Product Table** from **Gutenberg Addons**. Use the **Block** sidebar to set up the product query, columns, filters, and global settings for that block. The editor shows up to five product rows with the selected table styles. Save or publish the page to keep your changes. Shortcode and archive settings are managed separately in **Products > Product Table**.
 * Select products from all products, specific products, categories, tags, or brands when a product brand taxonomy is available.
 * Exclude products or categories from all-product tables.
 * Choose and reorder columns such as name, image, SKU, stock, price, description, attributes, quantity total, and buy controls.
@@ -61,4 +62,4 @@ Only if **Permanently delete all Well Product Table settings and data when delet
 
 == Source Code ==
 
-The readable source for the bundled admin JavaScript is included in the plugin's `src/` directory. The frontend JavaScript is in `assets/js/frontend.js`, and styles are in `assets/css/`. To rebuild the admin bundle and its WordPress component styles, use the Node.js version in `.nvmrc`, make sure WP-CLI is available as `wp` on your PATH, then run `npm ci` and `npm run build` in the plugin directory. The build also regenerates `languages/well-product-table.pot`. Run `npm run make-pot` to regenerate the translation template on its own or `npm run dev` for watch mode. The npm build dependencies are declared in `package.json` and locked in `package-lock.json`.
+The readable source for the bundled admin and block editor JavaScript is included in the plugin's `src/` directory. The frontend JavaScript is in `assets/js/frontend.js`, and styles are in `assets/css/`. To rebuild the editor bundles and WordPress component styles, use the Node.js version in `.nvmrc`, make sure WP-CLI is available as `wp` on your PATH, then run `npm ci` and `npm run build` in the plugin directory. The build also regenerates `languages/well-product-table.pot`. Run `npm run make-pot` to regenerate the translation template on its own or `npm run dev` for watch mode. The npm build dependencies are declared in `package.json` and locked in `package-lock.json`.

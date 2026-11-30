@@ -93,9 +93,9 @@ class CartSettings {
         return is_string($value) && isset(self::table_palettes()[$value]);
     }
 
-    public static function enqueue_palette_styles() {
+    public static function register_palette_styles() {
         $path = 'assets/css/table-palettes.css';
-        wp_enqueue_style(
+        wp_register_style(
             'prta-table-palettes',
             PRTA_URL . $path,
             [],
@@ -103,10 +103,15 @@ class CartSettings {
         );
     }
 
+    public static function enqueue_palette_styles() {
+        self::register_palette_styles();
+        wp_enqueue_style('prta-table-palettes');
+    }
+
     /** Cache product IDs and pagination only; prices, stock, forms and nonces stay fresh. */
-    public static function query_products($query, $context) {
-        $settings = self::get();
-        if (!$settings['enableCaching'] || 0 === stripos($query['orderby'], 'rand')) {
+    public static function query_products($query, $context, $settings = null) {
+        $settings = $settings ?? self::get();
+        if (empty($settings['enableCaching']) || 0 === stripos($query['orderby'], 'rand')) {
             return wc_get_products($query);
         }
         $version = \WC_Cache_Helper::get_transient_version('product');
@@ -168,6 +173,204 @@ class CartSettings {
         return $result;
     }
 
+    public static function block_defaults() {
+        $settings = self::defaults();
+        unset($settings['enableCaching'], $settings['cacheDuration'], $settings['deleteDataOnUninstall']);
+        return $settings;
+    }
+
+    public static function validate_settings($values, $settings) {
+        foreach (
+            [
+                'addToCartText',
+                'multipleAddToCartSingular',
+                'multipleAddToCartPlural',
+                'emptyResultsHeading',
+                'emptyResultsMessage',
+            ]
+            as $key
+        ) {
+            if (array_key_exists($key, $values)) {
+                if (
+                    !is_string($values[$key]) ||
+                    strlen($values[$key]) > 1000
+                ) {
+                    return new \WP_Error(
+                        'prta_invalid_text',
+                        __(
+                            'Setting text must be a string of at most 1000 characters.',
+                            'well-product-table',
+                        ),
+                        ['status' => 400],
+                    );
+                }
+                $settings[$key] =
+                    sanitize_text_field($values[$key]) ?:
+                    self::defaults()[$key];
+            }
+        }
+        if (isset($values['addToCartLocation'])) {
+            if (
+                !in_array(
+                    $values['addToCartLocation'],
+                    ['above', 'below', 'all'],
+                    true,
+                )
+            ) {
+                return new \WP_Error(
+                    'prta_invalid_location',
+                    __(
+                        'Invalid cart button location.',
+                        'well-product-table',
+                    ),
+                    ['status' => 400],
+                );
+            }
+            $settings['addToCartLocation'] =
+                $values['addToCartLocation'];
+        }
+        if (array_key_exists('paginationType', $values)) {
+            if (
+                !in_array($values['paginationType'], ['default', 'infinite'], true)
+            ) {
+                return new \WP_Error(
+                    'prta_invalid_pagination_type',
+                    __('Select a valid pagination type.', 'well-product-table'),
+                    ['status' => 400],
+                );
+            }
+            $settings['paginationType'] = $values['paginationType'];
+        }
+        if (array_key_exists('tableColorPalette', $values)) {
+            if (!self::is_table_palette($values['tableColorPalette'])) {
+                return new \WP_Error(
+                    'prta_invalid_table_palette',
+                    __('Select a valid table color palette.', 'well-product-table'),
+                    ['status' => 400],
+                );
+            }
+            $settings['tableColorPalette'] = $values['tableColorPalette'];
+        }
+        if (array_key_exists('tableCustomColors', $values)) {
+            $colors = $values['tableCustomColors'];
+            $invalid_color = new \WP_Error(
+                'prta_invalid_table_color',
+                __('Choose valid colors for the custom table palette.', 'well-product-table'),
+                ['status' => 400],
+            );
+            if (!is_array($colors)) {
+                return $invalid_color;
+            }
+            foreach ($colors as $key => $value) {
+                if (!isset($settings['tableCustomColors'][$key]) || !self::is_table_color($value)) {
+                    return $invalid_color;
+                }
+                $settings['tableCustomColors'][$key] = strtolower($value);
+            }
+        }
+        if (array_key_exists('dateFormat', $values)) {
+            if (
+                !in_array($values['dateFormat'], ['default', 'custom'], true)
+            ) {
+                return new \WP_Error(
+                    'prta_invalid_date_format',
+                    __('Select a valid date format option.', 'well-product-table'),
+                    ['status' => 400],
+                );
+            }
+            $settings['dateFormat'] = $values['dateFormat'];
+        }
+        if (array_key_exists('customDateFormat', $values)) {
+            if (
+                !is_string($values['customDateFormat']) ||
+                strlen($values['customDateFormat']) > 1000
+            ) {
+                return new \WP_Error(
+                    'prta_invalid_custom_date_format',
+                    __(
+                        'Enter a PHP date format of at most 1000 characters.',
+                        'well-product-table',
+                    ),
+                    ['status' => 400],
+                );
+            }
+            $settings['customDateFormat'] = sanitize_text_field(
+                $values['customDateFormat'],
+            );
+        }
+        if (
+            'custom' === $settings['dateFormat'] &&
+            '' === $settings['customDateFormat']
+        ) {
+            return new \WP_Error(
+                'prta_missing_custom_date_format',
+                __('Enter a custom date format.', 'well-product-table'),
+                ['status' => 400],
+            );
+        }
+        foreach (
+            [
+                'selectAllProducts',
+                'stickyHeader',
+                'hideTableHeading',
+                'showTableFooter',
+                'showHiddenProducts',
+                'showSearchBox',
+                'deleteDataOnUninstall',
+                'enableCaching',
+            ]
+            as $key
+        ) {
+            if (array_key_exists($key, $values)) {
+                if (!is_bool($values[$key])) {
+                    return new \WP_Error(
+                        'prta_invalid_boolean',
+                        __(
+                            'Checkbox settings must be true or false.',
+                            'well-product-table',
+                        ),
+                        ['status' => 400],
+                    );
+                }
+                $settings[$key] = $values[$key];
+            }
+        }
+        foreach (
+            [
+                'descriptionLength' => 0,
+                'productsPerPage' => 1,
+                'cacheDuration' => 1,
+            ]
+            as $key => $minimum
+        ) {
+            if (array_key_exists($key, $values)) {
+                $maximum =
+                    'descriptionLength' === $key
+                        ? 10000
+                        : ('productsPerPage' === $key
+                            ? 1000
+                            : 8760);
+                if (
+                    !is_numeric($values[$key]) ||
+                    (float) $values[$key] != (int) $values[$key] ||
+                    (int) $values[$key] < $minimum ||
+                    (float) $values[$key] > $maximum
+                ) {
+                    return new \WP_Error(
+                        'prta_invalid_number',
+                        __(
+                            'Enter a valid whole number for each numeric setting.',
+                            'well-product-table',
+                        ),
+                        ['status' => 400],
+                    );
+                }
+                $settings[$key] = (int) $values[$key];
+            }
+        }
+        return $settings;
+    }
+
     public function register_routes() {
         $route = [
             'methods' => ['GET', 'POST'],
@@ -185,193 +388,9 @@ class CartSettings {
                         );
                     }
                     $settings = self::get();
-                    foreach (
-                        [
-                            'addToCartText',
-                            'multipleAddToCartSingular',
-                            'multipleAddToCartPlural',
-                            'emptyResultsHeading',
-                            'emptyResultsMessage',
-                        ]
-                        as $key
-                    ) {
-                        if (array_key_exists($key, $values)) {
-                            if (
-                                !is_string($values[$key]) ||
-                                strlen($values[$key]) > 1000
-                            ) {
-                                return new \WP_Error(
-                                    'prta_invalid_text',
-                                    __(
-                                        'Setting text must be a string of at most 1000 characters.',
-                                        'well-product-table',
-                                    ),
-                                    ['status' => 400],
-                                );
-                            }
-                            $settings[$key] =
-                                sanitize_text_field($values[$key]) ?:
-                                self::defaults()[$key];
-                        }
-                    }
-                    if (isset($values['addToCartLocation'])) {
-                        if (
-                            !in_array(
-                                $values['addToCartLocation'],
-                                ['above', 'below', 'all'],
-                                true,
-                            )
-                        ) {
-                            return new \WP_Error(
-                                'prta_invalid_location',
-                                __(
-                                    'Invalid cart button location.',
-                                    'well-product-table',
-                                ),
-                                ['status' => 400],
-                            );
-                        }
-                        $settings['addToCartLocation'] =
-                            $values['addToCartLocation'];
-                    }
-                    if (array_key_exists('paginationType', $values)) {
-                        if (
-                            !in_array($values['paginationType'], ['default', 'infinite'], true)
-                        ) {
-                            return new \WP_Error(
-                                'prta_invalid_pagination_type',
-                                __('Select a valid pagination type.', 'well-product-table'),
-                                ['status' => 400],
-                            );
-                        }
-                        $settings['paginationType'] = $values['paginationType'];
-                    }
-                    if (array_key_exists('tableColorPalette', $values)) {
-                        if (!self::is_table_palette($values['tableColorPalette'])) {
-                            return new \WP_Error(
-                                'prta_invalid_table_palette',
-                                __('Select a valid table color palette.', 'well-product-table'),
-                                ['status' => 400],
-                            );
-                        }
-                        $settings['tableColorPalette'] = $values['tableColorPalette'];
-                    }
-                    if (array_key_exists('tableCustomColors', $values)) {
-                        $colors = $values['tableCustomColors'];
-                        $invalid_color = new \WP_Error(
-                            'prta_invalid_table_color',
-                            __('Choose valid colors for the custom table palette.', 'well-product-table'),
-                            ['status' => 400],
-                        );
-                        if (!is_array($colors)) {
-                            return $invalid_color;
-                        }
-                        foreach ($colors as $key => $value) {
-                            if (!isset($settings['tableCustomColors'][$key]) || !self::is_table_color($value)) {
-                                return $invalid_color;
-                            }
-                            $settings['tableCustomColors'][$key] = strtolower($value);
-                        }
-                    }
-                    if (array_key_exists('dateFormat', $values)) {
-                        if (
-                            !in_array($values['dateFormat'], ['default', 'custom'], true)
-                        ) {
-                            return new \WP_Error(
-                                'prta_invalid_date_format',
-                                __('Select a valid date format option.', 'well-product-table'),
-                                ['status' => 400],
-                            );
-                        }
-                        $settings['dateFormat'] = $values['dateFormat'];
-                    }
-                    if (array_key_exists('customDateFormat', $values)) {
-                        if (
-                            !is_string($values['customDateFormat']) ||
-                            strlen($values['customDateFormat']) > 1000
-                        ) {
-                            return new \WP_Error(
-                                'prta_invalid_custom_date_format',
-                                __(
-                                    'Enter a PHP date format of at most 1000 characters.',
-                                    'well-product-table',
-                                ),
-                                ['status' => 400],
-                            );
-                        }
-                        $settings['customDateFormat'] = sanitize_text_field(
-                            $values['customDateFormat'],
-                        );
-                    }
-                    if (
-                        'custom' === $settings['dateFormat'] &&
-                        '' === $settings['customDateFormat']
-                    ) {
-                        return new \WP_Error(
-                            'prta_missing_custom_date_format',
-                            __('Enter a custom date format.', 'well-product-table'),
-                            ['status' => 400],
-                        );
-                    }
-                    foreach (
-                        [
-                            'selectAllProducts',
-                            'stickyHeader',
-                            'hideTableHeading',
-                            'showTableFooter',
-                            'showHiddenProducts',
-                            'showSearchBox',
-                            'deleteDataOnUninstall',
-                            'enableCaching',
-                        ]
-                        as $key
-                    ) {
-                        if (array_key_exists($key, $values)) {
-                            if (!is_bool($values[$key])) {
-                                return new \WP_Error(
-                                    'prta_invalid_boolean',
-                                    __(
-                                        'Checkbox settings must be true or false.',
-                                        'well-product-table',
-                                    ),
-                                    ['status' => 400],
-                                );
-                            }
-                            $settings[$key] = $values[$key];
-                        }
-                    }
-                    foreach (
-                        [
-                            'descriptionLength' => 0,
-                            'productsPerPage' => 1,
-                            'cacheDuration' => 1,
-                        ]
-                        as $key => $minimum
-                    ) {
-                        if (array_key_exists($key, $values)) {
-                            $maximum =
-                                'descriptionLength' === $key
-                                    ? 10000
-                                    : ('productsPerPage' === $key
-                                        ? 1000
-                                        : 8760);
-                            if (
-                                !is_numeric($values[$key]) ||
-                                (float) $values[$key] != (int) $values[$key] ||
-                                (int) $values[$key] < $minimum ||
-                                (float) $values[$key] > $maximum
-                            ) {
-                                return new \WP_Error(
-                                    'prta_invalid_number',
-                                    __(
-                                        'Enter a valid whole number for each numeric setting.',
-                                        'well-product-table',
-                                    ),
-                                    ['status' => 400],
-                                );
-                            }
-                            $settings[$key] = (int) $values[$key];
-                        }
+                    $settings = self::validate_settings($values, $settings);
+                    if (is_wp_error($settings)) {
+                        return $settings;
                     }
                     if (
                         !update_option('prta_cart_settings', $settings) &&

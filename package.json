@@ -7,8 +7,8 @@
 	"scripts": {
 		"dev": "npm run build:assets -- --sourcemap --watch",
 		"build": "npm run build:assets -- --minify && npm run make-pot",
-		"build:assets": "esbuild js/backend=src/index.js css/components=node_modules/@wordpress/components/build-style/style.css css/components-rtl=node_modules/@wordpress/components/build-style/style-rtl.css --bundle --jsx=automatic --outdir=assets --loader:.js=jsx --loader:.jsx=jsx",
-		"make-pot": "wp i18n make-pot . languages/well-product-table.pot --exclude=assets/js/backend.js,dist,scripts,skills,tests",
+		"build:assets": "node scripts/build-assets.mjs",
+		"make-pot": "wp i18n make-pot . languages/well-product-table.pot --skip-block-json --exclude=assets/js/backend.js,assets/js/product-table-block.js,dist,scripts,skills,tests",
 		"lint": "eslint src --ext .js",
 		"build:zip": "npm run lint && npm run build && node scripts/package-plugin.mjs"
 	},

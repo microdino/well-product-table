@@ -1,0 +1,23 @@
+// Use the block editor's components so controls share its React instance and styles.
+export const {
+	Button,
+	Card,
+	CardBody,
+	CardFooter,
+	CheckboxControl,
+	ClipboardButton,
+	DropdownMenu,
+	FormTokenField,
+	Modal,
+	Notice,
+	RadioControl,
+	SelectControl,
+	Snackbar,
+	Spinner,
+	TextControl,
+	ToggleControl,
+	__experimentalHeading,
+	__experimentalHStack,
+	__experimentalNumberControl,
+	__experimentalText,
+} = wp.components;

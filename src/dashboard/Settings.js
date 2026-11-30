@@ -28,6 +28,13 @@ const customColorLabels = {
 	'on-accent': __( 'Button text', 'well-product-table' ),
 };
 
+const getCustomPaletteStyle = ( colors ) =>
+	Object.fromEntries(
+		Object.keys( customColorLabels )
+			.filter( ( key ) => /^#[0-9a-f]{6}$/i.test( colors?.[ key ] ) )
+			.map( ( key ) => [ `--prta-${ key }`, colors[ key ] ] )
+	);
+
 const SettingsSection = ( { title, description, children } ) => (
 	<section className="prta-editor-section">
 		<div className="prta-editor-section-heading">
@@ -37,6 +44,304 @@ const SettingsSection = ( { title, description, children } ) => (
 		<div className="prta-editor-fields">{ children }</div>
 	</section>
 );
+
+export const GlobalSettingsFields = ( {
+	settings,
+	set,
+	palettes,
+	idPrefix,
+} ) => {
+	const toggle = ( key, label ) => (
+		<ToggleControl
+			__nextHasNoMarginBottom
+			label={ label }
+			checked={ Boolean( settings[ key ] ) }
+			onChange={ ( value ) => set( key, value ) }
+		/>
+	);
+	const customColors = settings.tableCustomColors ?? {};
+	const customPaletteStyle = getCustomPaletteStyle( customColors );
+	return (
+		<>
+			<SettingsSection
+				title={ __( 'Add to Cart', 'well-product-table' ) }
+				description={ __(
+					'Customize the table’s purchase controls.',
+					'well-product-table'
+				) }
+			>
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Add to Cart Text', 'well-product-table' ) }
+					value={ settings.addToCartText ?? '' }
+					onChange={ ( v ) => set( 'addToCartText', v ) }
+				/>
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __(
+						'Multiple Add to Cart Text (Singular)',
+						'well-product-table'
+					) }
+					help={ __(
+						'Use {items} for quantity and {total} for the selected products’ total.',
+						'well-product-table'
+					) }
+					value={ settings.multipleAddToCartSingular ?? '' }
+					onChange={ ( v ) => set( 'multipleAddToCartSingular', v ) }
+				/>
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __(
+						'Multiple Add to Cart Text (Plural)',
+						'well-product-table'
+					) }
+					help={ __(
+						'Use {items} for quantity and {total} for the selected products’ total.',
+						'well-product-table'
+					) }
+					value={ settings.multipleAddToCartPlural ?? '' }
+					onChange={ ( v ) => set( 'multipleAddToCartPlural', v ) }
+				/>
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Add to Cart Location', 'well-product-table' ) }
+					help={ __(
+						'Position of the button for adding selected products.',
+						'well-product-table'
+					) }
+					value={ settings.addToCartLocation ?? 'below' }
+					onChange={ ( v ) => set( 'addToCartLocation', v ) }
+					options={ [
+						{
+							value: 'above',
+							label: __( 'Above Table', 'well-product-table' ),
+						},
+						{
+							value: 'below',
+							label: __( 'Below Table', 'well-product-table' ),
+						},
+						{
+							value: 'all',
+							label: __(
+								'Above & Below Table',
+								'well-product-table'
+							),
+						},
+					] }
+				/>
+			</SettingsSection>
+			<SettingsSection
+				title={ __( 'Table Content', 'well-product-table' ) }
+				description={ __(
+					'Control table headings, product visibility, and content defaults.',
+					'well-product-table'
+				) }
+			>
+				{ toggle(
+					'hideTableHeading',
+					__( 'Hide table heading', 'well-product-table' )
+				) }
+				{ toggle(
+					'stickyHeader',
+					__( 'Show sticky header', 'well-product-table' )
+				) }
+				{ toggle(
+					'showTableFooter',
+					__( 'Show table heading in bottom', 'well-product-table' )
+				) }
+				{ toggle(
+					'showHiddenProducts',
+					__( 'Show hidden products', 'well-product-table' )
+				) }
+				{ toggle(
+					'selectAllProducts',
+					__(
+						'Select all products form the table header',
+						'well-product-table'
+					)
+				) }
+				{ toggle(
+					'showSearchBox',
+					__( 'Show Search box in table', 'well-product-table' )
+				) }
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Pagination type', 'well-product-table' ) }
+					value={ settings.paginationType ?? 'default' }
+					options={ [
+						{
+							value: 'default',
+							label: __(
+								'Default Pagination',
+								'well-product-table'
+							),
+						},
+						{
+							value: 'infinite',
+							label: __(
+								'Infinite Scroll',
+								'well-product-table'
+							),
+						},
+					] }
+					onChange={ ( value ) => set( 'paginationType', value ) }
+				/>
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Date format', 'well-product-table' ) }
+					value={ settings.dateFormat ?? 'default' }
+					onChange={ ( value ) => set( 'dateFormat', value ) }
+					options={ [
+						{
+							label: __(
+								'WooCommerce default',
+								'well-product-table'
+							),
+							value: 'default',
+						},
+						{
+							label: __( 'Custom', 'well-product-table' ),
+							value: 'custom',
+						},
+					] }
+				/>
+				{ settings.dateFormat === 'custom' && (
+					<TextControl
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+						label={ __(
+							'Custom date format',
+							'well-product-table'
+						) }
+						value={ settings.customDateFormat ?? 'Y-m-d' }
+						onChange={ ( value ) =>
+							set( 'customDateFormat', value )
+						}
+						help={
+							<>
+								{ __(
+									'Enter a PHP date format such as Y-m-d.',
+									'well-product-table'
+								) }{ ' ' }
+								<a
+									href="https://www.php.net/manual/en/datetime.format.php"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{ __(
+										'PHP date format reference',
+										'well-product-table'
+									) }
+								</a>
+							</>
+						}
+					/>
+				) }
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __(
+						'Empty results heading',
+						'well-product-table'
+					) }
+					value={ settings.emptyResultsHeading ?? '' }
+					onChange={ ( value ) =>
+						set( 'emptyResultsHeading', value )
+					}
+				/>
+				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __(
+						'Empty results message',
+						'well-product-table'
+					) }
+					value={ settings.emptyResultsMessage ?? '' }
+					onChange={ ( value ) =>
+						set( 'emptyResultsMessage', value )
+					}
+				/>
+			</SettingsSection>
+			<SettingsSection
+				title={ __( 'Table Color', 'well-product-table' ) }
+			>
+				<fieldset
+					className="prta-palette-options"
+					aria-label={ __(
+						'Table color palette',
+						'well-product-table'
+					) }
+				>
+					{ Object.entries( palettes ).map( ( [ palette, name ] ) => (
+						<label
+							className="prta-palette-option"
+							htmlFor={ `${ idPrefix }-palette-${ palette }` }
+							key={ palette }
+						>
+							<span
+								className="prta-color-palette prta-palette-preview"
+								data-prta-palette={ palette }
+								style={
+									palette === 'custom'
+										? customPaletteStyle
+										: undefined
+								}
+								aria-hidden="true"
+							/>
+							<span className="prta-palette-label">
+								<input
+									id={ `${ idPrefix }-palette-${ palette }` }
+									type="radio"
+									name={ `${ idPrefix }-color` }
+									value={ palette }
+									checked={
+										( settings.tableColorPalette ??
+											'classic' ) === palette
+									}
+									onChange={ () =>
+										set( 'tableColorPalette', palette )
+									}
+								/>
+								{ name }
+							</span>
+						</label>
+					) ) }
+				</fieldset>
+				{ settings.tableColorPalette === 'custom' && (
+					<div className="prta-custom-colors">
+						{ Object.entries( customColorLabels ).map(
+							( [ key, label ] ) => (
+								<label
+									key={ key }
+									htmlFor={ `${ idPrefix }-custom-color-${ key }` }
+								>
+									<input
+										id={ `${ idPrefix }-custom-color-${ key }` }
+										type="color"
+										value={ customColors[ key ] }
+										onChange={ ( event ) =>
+											set( 'tableCustomColors', {
+												...customColors,
+												[ key ]: event.target.value,
+											} )
+										}
+									/>
+									{ label }
+								</label>
+							)
+						) }
+					</div>
+				) }
+			</SettingsSection>
+		</>
+	);
+};
 
 const Settings = () => {
 	const [ settings, setSettings ] = useState( {} );
@@ -101,22 +406,7 @@ const Settings = () => {
 			setSaving( false );
 		}
 	};
-	const toggle = ( key, label ) => (
-		<ToggleControl
-			__nextHasNoMarginBottom
-			label={ label }
-			checked={ Boolean( settings[ key ] ) }
-			onChange={ ( value ) => set( key, value ) }
-		/>
-	);
 	const canSave = ready && ! loading;
-	const customColors = settings.tableCustomColors ?? {};
-	const customPaletteStyle = Object.fromEntries(
-		Object.entries( customColors ).map( ( [ key, value ] ) => [
-			`--prta-${ key }`,
-			value,
-		] )
-	);
 	useSaveShortcut( saveSettings, canSave, saving || confirmDataRemoval );
 	return (
 		<Card
@@ -140,321 +430,12 @@ const Settings = () => {
 					disabled={ loading || ! ready }
 					style={ { border: 0, margin: 0, padding: 0, minWidth: 0 } }
 				>
-					<SettingsSection
-						title={ __( 'Add to Cart', 'well-product-table' ) }
-						description={ __(
-							'Customize purchase controls for shortcode and shop page tables.',
-							'well-product-table'
-						) }
-					>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Add to Cart Text',
-								'well-product-table'
-							) }
-							value={ settings.addToCartText ?? '' }
-							onChange={ ( v ) => set( 'addToCartText', v ) }
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Multiple Add to Cart Text (Singular)',
-								'well-product-table'
-							) }
-							help={ __(
-								'Use {items} for quantity and {total} for the selected products’ total.',
-								'well-product-table'
-							) }
-							value={ settings.multipleAddToCartSingular ?? '' }
-							onChange={ ( v ) =>
-								set( 'multipleAddToCartSingular', v )
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Multiple Add to Cart Text (Plural)',
-								'well-product-table'
-							) }
-							help={ __(
-								'Use {items} for quantity and {total} for the selected products’ total.',
-								'well-product-table'
-							) }
-							value={ settings.multipleAddToCartPlural ?? '' }
-							onChange={ ( v ) =>
-								set( 'multipleAddToCartPlural', v )
-							}
-						/>
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Add to Cart Location',
-								'well-product-table'
-							) }
-							help={ __(
-								'Position of the button for adding selected products.',
-								'well-product-table'
-							) }
-							value={ settings.addToCartLocation ?? 'below' }
-							onChange={ ( v ) => set( 'addToCartLocation', v ) }
-							options={ [
-								{
-									value: 'above',
-									label: __(
-										'Above Table',
-										'well-product-table'
-									),
-								},
-								{
-									value: 'below',
-									label: __(
-										'Below Table',
-										'well-product-table'
-									),
-								},
-								{
-									value: 'all',
-									label: __(
-										'Above & Below Table',
-										'well-product-table'
-									),
-								},
-							] }
-						/>
-					</SettingsSection>
-					<SettingsSection
-						title={ __( 'Table Content', 'well-product-table' ) }
-						description={ __(
-							'Control table headings, product visibility, and content defaults.',
-							'well-product-table'
-						) }
-					>
-						{ toggle(
-							'hideTableHeading',
-							__( 'Hide table heading', 'well-product-table' )
-						) }
-						{ toggle(
-							'stickyHeader',
-							__( 'Show sticky header', 'well-product-table' )
-						) }
-						{ toggle(
-							'showTableFooter',
-							__(
-								'Show table heading in bottom',
-								'well-product-table'
-							)
-						) }
-						{ toggle(
-							'showHiddenProducts',
-							__( 'Show hidden products', 'well-product-table' )
-						) }
-						{ toggle(
-							'selectAllProducts',
-							__(
-								'Select all products form the table header',
-								'well-product-table'
-							)
-						) }
-						{ toggle(
-							'showSearchBox',
-							__(
-								'Show Search box in table',
-								'well-product-table'
-							)
-						) }
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Pagination type',
-								'well-product-table'
-							) }
-							value={ settings.paginationType ?? 'default' }
-							options={ [
-								{
-									value: 'default',
-									label: __(
-										'Default Pagination',
-										'well-product-table'
-									),
-								},
-								{
-									value: 'infinite',
-									label: __(
-										'Infinite Scroll',
-										'well-product-table'
-									),
-								},
-							] }
-							onChange={ ( value ) =>
-								set( 'paginationType', value )
-							}
-						/>
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __( 'Date format', 'well-product-table' ) }
-							value={ settings.dateFormat ?? 'default' }
-							onChange={ ( value ) => set( 'dateFormat', value ) }
-							options={ [
-								{
-									label: __(
-										'WooCommerce default',
-										'well-product-table'
-									),
-									value: 'default',
-								},
-								{
-									label: __( 'Custom', 'well-product-table' ),
-									value: 'custom',
-								},
-							] }
-						/>
-						{ settings.dateFormat === 'custom' && (
-							<TextControl
-								__next40pxDefaultSize
-								__nextHasNoMarginBottom
-								label={ __(
-									'Custom date format',
-									'well-product-table'
-								) }
-								value={ settings.customDateFormat ?? 'Y-m-d' }
-								onChange={ ( value ) =>
-									set( 'customDateFormat', value )
-								}
-								help={
-									<>
-										{ __(
-											'Enter a PHP date format such as Y-m-d.',
-											'well-product-table'
-										) }{ ' ' }
-										<a
-											href="https://www.php.net/manual/en/datetime.format.php"
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											{ __(
-												'PHP date format reference',
-												'well-product-table'
-											) }
-										</a>
-									</>
-								}
-							/>
-						) }
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Empty results heading',
-								'well-product-table'
-							) }
-							value={ settings.emptyResultsHeading ?? '' }
-							onChange={ ( value ) =>
-								set( 'emptyResultsHeading', value )
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Empty results message',
-								'well-product-table'
-							) }
-							value={ settings.emptyResultsMessage ?? '' }
-							onChange={ ( value ) =>
-								set( 'emptyResultsMessage', value )
-							}
-						/>
-					</SettingsSection>
-					<SettingsSection
-						title={ __( 'Table Color', 'well-product-table' ) }
-					>
-						<fieldset
-							className="prta-palette-options"
-							aria-label={ __(
-								'Table color palette',
-								'well-product-table'
-							) }
-						>
-							{ Object.entries( localize.tablePalettes ).map(
-								( [ palette, name ] ) => (
-									<label
-										className="prta-palette-option"
-										htmlFor={ `prta-table-palette-${ palette }` }
-										key={ palette }
-									>
-										<span
-											className="prta-color-palette prta-palette-preview"
-											data-prta-palette={ palette }
-											style={
-												palette === 'custom'
-													? customPaletteStyle
-													: undefined
-											}
-											aria-hidden="true"
-										/>
-										<span className="prta-palette-label">
-											<input
-												id={ `prta-table-palette-${ palette }` }
-												type="radio"
-												name="prta-table-color"
-												value={ palette }
-												checked={
-													( settings.tableColorPalette ??
-														'classic' ) === palette
-												}
-												onChange={ () =>
-													set(
-														'tableColorPalette',
-														palette
-													)
-												}
-											/>
-											{ name }
-										</span>
-									</label>
-								)
-							) }
-						</fieldset>
-						{ settings.tableColorPalette === 'custom' && (
-							<div className="prta-custom-colors">
-								{ Object.entries( customColorLabels ).map(
-									( [ key, label ] ) => (
-										<label
-											key={ key }
-											htmlFor={ `prta-custom-color-${ key }` }
-										>
-											<input
-												id={ `prta-custom-color-${ key }` }
-												type="color"
-												value={ customColors[ key ] }
-												onChange={ ( event ) => {
-													const { value } =
-														event.target;
-													setSettings(
-														( current ) => ( {
-															...current,
-															tableCustomColors: {
-																...current.tableCustomColors,
-																[ key ]: value,
-															},
-														} )
-													);
-												} }
-											/>
-											{ label }
-										</label>
-									)
-								) }
-							</div>
-						) }
-					</SettingsSection>
+					<GlobalSettingsFields
+						settings={ settings }
+						set={ set }
+						palettes={ localize.tablePalettes }
+						idPrefix="prta-table"
+					/>
 					<SettingsSection
 						title={ __( 'Caching', 'well-product-table' ) }
 						description={ __(
@@ -462,10 +443,17 @@ const Settings = () => {
 							'well-product-table'
 						) }
 					>
-						{ toggle(
-							'enableCaching',
-							__( 'Enable Caching', 'well-product-table' )
-						) }
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Enable Caching',
+								'well-product-table'
+							) }
+							checked={ Boolean( settings.enableCaching ) }
+							onChange={ ( value ) =>
+								set( 'enableCaching', value )
+							}
+						/>
 						<NumberControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom

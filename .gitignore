@@ -1,5 +1,6 @@
 node_modules/
 dist/
 assets/js/backend.js.map
+assets/js/product-table-block.js.map
 assets/css/components*.css.map
 .DS_Store

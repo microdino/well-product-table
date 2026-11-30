@@ -1,0 +1,26 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 2,
+	"name": "well-product-table/product-table",
+	"title": "Product Table",
+	"category": "prta-gutenberg-addons",
+	"icon": "screenoptions",
+	"description": "Display a searchable WooCommerce product table with its own settings.",
+	"textdomain": "well-product-table",
+	"attributes": {
+		"tableSettings": {
+			"type": "object",
+			"default": {}
+		},
+		"globalSettings": {
+			"type": "object",
+			"default": {}
+		}
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "prta-product-table-block",
+	"editorStyle": "prta-product-table-block-editor"
+}

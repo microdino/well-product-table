@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T14:32:33+00:00\n"
+"POT-Creation-Date: 2026-11-30T15:16:36+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: well-product-table\n"
@@ -77,56 +77,59 @@ msgid "Earthy"
 msgstr ""
 
 #: includes/class-cart-settings.php:73
-#: src/dashboard/Settings.js:313
+#: src/dashboard/Settings.js:209
 msgid "Custom"
 msgstr ""
 
-#: includes/class-cart-settings.php:183
-msgid "Invalid settings."
-msgstr ""
-
-#: includes/class-cart-settings.php:205
+#: includes/class-cart-settings.php:200
 msgid "Setting text must be a string of at most 1000 characters."
 msgstr ""
 
-#: includes/class-cart-settings.php:227
+#: includes/class-cart-settings.php:222
 msgid "Invalid cart button location."
 msgstr ""
 
-#: includes/class-cart-settings.php:243
+#: includes/class-cart-settings.php:238
 msgid "Select a valid pagination type."
 msgstr ""
 
-#: includes/class-cart-settings.php:253
+#: includes/class-cart-settings.php:248
 msgid "Select a valid table color palette."
 msgstr ""
 
-#: includes/class-cart-settings.php:263
+#: includes/class-cart-settings.php:258
 msgid "Choose valid colors for the custom table palette."
 msgstr ""
 
-#: includes/class-cart-settings.php:282
+#: includes/class-cart-settings.php:277
 msgid "Select a valid date format option."
 msgstr ""
 
-#: includes/class-cart-settings.php:295
+#: includes/class-cart-settings.php:290
 msgid "Enter a PHP date format of at most 1000 characters."
 msgstr ""
 
-#: includes/class-cart-settings.php:312
+#: includes/class-cart-settings.php:307
+#: src/block/index.js:114
 msgid "Enter a custom date format."
 msgstr ""
 
-#: includes/class-cart-settings.php:333
-#: includes/class-post-type.php:128
+#: includes/class-cart-settings.php:328
+#: includes/class-post-type.php:141
 msgid "Checkbox settings must be true or false."
 msgstr ""
 
-#: includes/class-cart-settings.php:366
+#: includes/class-cart-settings.php:361
+#: src/block/index.js:105
 msgid "Enter a valid whole number for each numeric setting."
 msgstr ""
 
-#: includes/class-cart-settings.php:382
+#: includes/class-cart-settings.php:386
+#: includes/class-shortcode.php:125
+msgid "Invalid settings."
+msgstr ""
+
+#: includes/class-cart-settings.php:401
 msgid "Settings could not be saved. Please try again."
 msgstr ""
 
@@ -140,6 +143,7 @@ msgstr ""
 
 #: includes/class-options.php:55
 #: includes/class-options.php:56
+#: src/block/index.js:10
 #: src/dashboard/MenuBar.js:54
 msgid "Product Table"
 msgstr ""
@@ -153,355 +157,373 @@ msgstr ""
 msgid "Table settings must be a JSON object."
 msgstr ""
 
-#: includes/class-post-type.php:105
+#: includes/class-post-type.php:118
 msgid "Invalid table setting."
 msgstr ""
 
-#: includes/class-post-type.php:156
+#: includes/class-post-type.php:169
 msgid "Invalid table numeric setting."
 msgstr ""
 
-#: includes/class-post-type.php:184
+#: includes/class-post-type.php:197
 msgid "Invalid product or term selection."
 msgstr ""
 
-#: includes/class-post-type.php:200
+#: includes/class-post-type.php:213
 msgid "Selections must contain positive IDs."
 msgstr ""
 
-#: includes/class-post-type.php:221
+#: includes/class-post-type.php:234
 msgid "Invalid table columns or filters."
 msgstr ""
 
-#: includes/class-post-type.php:231
-#: src/dashboard/Single.js:515
+#: includes/class-post-type.php:244
+#: src/block/index.js:88
+#: src/dashboard/Single.js:835
 msgid "Select at least one table column."
 msgstr ""
 
-#: includes/class-post-type.php:251
+#: includes/class-post-type.php:264
 msgid "Invalid table field."
 msgstr ""
 
-#: includes/class-post-type.php:285
-#: includes/class-post-type.php:286
+#: includes/class-post-type.php:294
+#: includes/class-post-type.php:295
 msgctxt "Table"
 msgid "Table"
 msgstr ""
 
-#: includes/class-post-type.php:287
-#: includes/class-post-type.php:289
+#: includes/class-post-type.php:296
+#: includes/class-post-type.php:298
 msgid "Table"
 msgstr ""
 
-#: includes/class-post-type.php:288
+#: includes/class-post-type.php:297
 msgid "Parent Table"
 msgstr ""
 
-#: includes/class-post-type.php:290
+#: includes/class-post-type.php:299
 msgid "View Table"
 msgstr ""
 
-#: includes/class-post-type.php:291
-#: includes/class-post-type.php:292
+#: includes/class-post-type.php:300
+#: includes/class-post-type.php:301
 #: src/dashboard/Dashboard.js:282
-#: src/dashboard/Single.js:641
+#: src/dashboard/Single.js:961
 msgid "Add New Table"
 msgstr ""
 
-#: includes/class-post-type.php:293
-#: src/dashboard/Single.js:640
+#: includes/class-post-type.php:302
+#: src/dashboard/Single.js:960
 msgid "Edit Table"
 msgstr ""
 
-#: includes/class-post-type.php:294
+#: includes/class-post-type.php:303
 msgid "Update Table"
 msgstr ""
 
-#: includes/class-post-type.php:295
+#: includes/class-post-type.php:304
 msgid "Search Table"
 msgstr ""
 
-#: includes/class-post-type.php:296
+#: includes/class-post-type.php:305
 msgid "No Table Found"
 msgstr ""
 
-#: includes/class-post-type.php:297
+#: includes/class-post-type.php:306
 msgid "Not Table found in Trash"
 msgstr ""
 
-#: includes/class-shortcode.php:181
+#: includes/class-shortcode.php:73
+msgid "Gutenberg Addons"
+msgstr ""
+
+#: includes/class-shortcode.php:258
 msgid "The cart request expired. Please try again."
 msgstr ""
 
-#: includes/class-shortcode.php:351
+#: includes/class-shortcode.php:428
 msgid "Some products could not be added to your cart. Check your selection and try again."
 msgstr ""
 
-#: includes/class-shortcode.php:378
+#: includes/class-shortcode.php:455
 msgid "Product table not found."
 msgstr ""
 
-#: includes/class-shortcode.php:492
+#: includes/class-shortcode.php:572
 #: src/dashboard/Dashboard.js:426
-#: src/dashboard/Single.js:1011
+#: src/dashboard/Single.js:632
 msgid "ID"
 msgstr ""
 
-#: includes/class-shortcode.php:493
+#: includes/class-shortcode.php:573
 msgid "SKU"
 msgstr ""
 
-#: includes/class-shortcode.php:494
+#: includes/class-shortcode.php:574
 #: src/dashboard/Single.js:29
-#: src/dashboard/Single.js:1015
+#: src/dashboard/Single.js:636
 msgid "Name"
 msgstr ""
 
-#: includes/class-shortcode.php:495
+#: includes/class-shortcode.php:575
 #: src/dashboard/Single.js:30
 msgid "Description"
 msgstr ""
 
-#: includes/class-shortcode.php:496
+#: includes/class-shortcode.php:576
 #: src/dashboard/Single.js:31
 msgid "Summary"
 msgstr ""
 
-#: includes/class-shortcode.php:497
+#: includes/class-shortcode.php:577
 #: src/dashboard/Single.js:32
 msgid "Published date"
 msgstr ""
 
-#: includes/class-shortcode.php:498
+#: includes/class-shortcode.php:578
 #: src/dashboard/Single.js:33
 msgid "Last modified date"
 msgstr ""
 
-#: includes/class-shortcode.php:499
+#: includes/class-shortcode.php:579
 #: src/dashboard/Single.js:34
 msgid "Image"
 msgstr ""
 
-#: includes/class-shortcode.php:500
+#: includes/class-shortcode.php:580
 #: src/dashboard/Single.js:35
 msgid "Stock"
 msgstr ""
 
-#: includes/class-shortcode.php:501
+#: includes/class-shortcode.php:581
 #: src/dashboard/Single.js:36
 msgid "Reviews"
 msgstr ""
 
-#: includes/class-shortcode.php:502
+#: includes/class-shortcode.php:582
 #: src/dashboard/Single.js:37
 msgid "Weight"
 msgstr ""
 
-#: includes/class-shortcode.php:503
+#: includes/class-shortcode.php:583
 #: src/dashboard/Single.js:38
 msgid "Dimensions"
 msgstr ""
 
-#: includes/class-shortcode.php:504
+#: includes/class-shortcode.php:584
 #: src/dashboard/Single.js:39
-#: src/dashboard/Single.js:1045
+#: src/dashboard/Single.js:660
 msgid "Price"
 msgstr ""
 
-#: includes/class-shortcode.php:505
+#: includes/class-shortcode.php:585
 #: src/dashboard/Single.js:40
 msgid "Buy"
 msgstr ""
 
-#: includes/class-shortcode.php:506
+#: includes/class-shortcode.php:586
 #: src/dashboard/Single.js:41
 msgid "Button"
 msgstr ""
 
-#: includes/class-shortcode.php:507
+#: includes/class-shortcode.php:587
 #: src/dashboard/Single.js:42
 msgid "Total"
 msgstr ""
 
-#: includes/class-shortcode.php:508
+#: includes/class-shortcode.php:588
 #: src/dashboard/Single.js:43
 #: src/dashboard/Single.js:50
 msgid "Categories"
 msgstr ""
 
-#: includes/class-shortcode.php:509
+#: includes/class-shortcode.php:589
 #: src/dashboard/Single.js:44
 #: src/dashboard/Single.js:51
 msgid "Tags"
 msgstr ""
 
-#: includes/class-shortcode.php:510
+#: includes/class-shortcode.php:590
 #: src/dashboard/Single.js:45
 #: src/dashboard/Single.js:52
 msgid "Color"
 msgstr ""
 
-#: includes/class-shortcode.php:511
+#: includes/class-shortcode.php:591
 #: src/dashboard/Single.js:46
 #: src/dashboard/Single.js:53
 msgid "Size"
 msgstr ""
 
-#: includes/class-shortcode.php:512
+#: includes/class-shortcode.php:592
 #: src/dashboard/Single.js:47
 #: src/dashboard/Single.js:56
 msgid "Author"
 msgstr ""
 
 #. translators: %s: product name.
-#: includes/class-shortcode.php:724
+#: includes/class-shortcode.php:802
 #, php-format
 msgid "View %s"
 msgstr ""
 
-#: includes/class-shortcode.php:741
+#: includes/class-shortcode.php:819
 msgid "In stock"
 msgstr ""
 
-#: includes/class-shortcode.php:742
+#: includes/class-shortcode.php:820
 msgid "Out of stock"
 msgstr ""
 
-#: includes/class-shortcode.php:753
+#: includes/class-shortcode.php:831
 msgid "No ratings yet"
 msgstr ""
 
-#: includes/class-shortcode.php:759
+#: includes/class-shortcode.php:837
 msgid "No ratings yet. View product reviews"
 msgstr ""
 
-#: includes/class-shortcode.php:826
-#: includes/class-shortcode.php:874
-#: includes/class-shortcode.php:997
+#: includes/class-shortcode.php:904
+#: includes/class-shortcode.php:952
+#: includes/class-shortcode.php:1075
 #, php-format
 msgid "Quantity for %s"
 msgstr ""
 
 #. translators: %s: table name.
-#: includes/class-shortcode.php:843
-#: includes/class-shortcode.php:898
-#: includes/class-shortcode.php:970
-#: includes/class-shortcode.php:1020
+#: includes/class-shortcode.php:921
+#: includes/class-shortcode.php:976
+#: includes/class-shortcode.php:1048
+#: includes/class-shortcode.php:1098
 #: src/dashboard/Dashboard.js:489
 #, php-format,js-format
 msgid "Select %s"
 msgstr ""
 
-#: includes/class-shortcode.php:887
+#: includes/class-shortcode.php:965
 #, php-format
 msgid "Add %s to cart"
 msgstr ""
 
-#: includes/class-shortcode.php:1041
+#: includes/class-shortcode.php:1115
 msgid "WooCommerce must be active to display the product table."
 msgstr ""
 
-#: includes/class-shortcode.php:1055
+#: includes/class-shortcode.php:1157
 msgid "A product table ID is required."
 msgstr ""
 
-#: includes/class-shortcode.php:1318
+#: includes/class-shortcode.php:1426
 msgid "The product table could not be loaded. Please try again."
 msgstr ""
 
-#: includes/class-shortcode.php:1386
-msgid "Results update automatically when you type or change a filter."
-msgstr ""
-
-#: includes/class-shortcode.php:1403
-#: includes/class-shortcode.php:1413
-#: includes/class-shortcode.php:1416
+#: includes/class-shortcode.php:1513
+#: includes/class-shortcode.php:1523
+#: includes/class-shortcode.php:1526
 msgid "Search products"
 msgstr ""
 
-#: includes/class-shortcode.php:1410
+#: includes/class-shortcode.php:1520
 msgid "Search products…"
 msgstr ""
 
-#: includes/class-shortcode.php:1429
-#: includes/class-shortcode.php:1432
+#: includes/class-shortcode.php:1539
+#: includes/class-shortcode.php:1542
 msgid "Clear filters and search"
 msgstr ""
 
-#: includes/class-shortcode.php:1452
+#: includes/class-shortcode.php:1562
 msgid "Product table"
 msgstr ""
 
-#: includes/class-shortcode.php:1455
+#: includes/class-shortcode.php:1565
 msgid "Products and purchase options"
 msgstr ""
 
-#: includes/class-shortcode.php:1466
+#: includes/class-shortcode.php:1576
 msgid "Select all products"
 msgstr ""
 
-#: includes/class-shortcode.php:1511
+#: includes/class-shortcode.php:1621
 msgid "Loading products…"
 msgstr ""
 
-#: includes/class-shortcode.php:1513
+#: includes/class-shortcode.php:1623
 msgid "Load more products"
 msgstr ""
 
-#: includes/class-shortcode.php:1514
+#: includes/class-shortcode.php:1624
 msgid "More products could not be loaded. Please try again."
 msgstr ""
 
-#: includes/class-shortcode.php:1533
-msgid "Products per page. Results update automatically."
+#: includes/class-shortcode.php:1643
+#: src/dashboard/Single.js:573
+msgid "Products per page"
 msgstr ""
 
-#: includes/class-shortcode.php:1539
+#: includes/class-shortcode.php:1649
 #, php-format
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-shortcode.php:1542
+#: includes/class-shortcode.php:1652
 msgid "Product table pages"
 msgstr ""
 
-#: includes/class-shortcode.php:1555
+#: includes/class-shortcode.php:1665
 msgid "Previous"
 msgstr ""
 
-#: includes/class-shortcode.php:1559
+#: includes/class-shortcode.php:1669
 msgid "Next"
 msgstr ""
 
+#: src/block/index.js:12
+msgid "General"
+msgstr ""
+
+#: src/block/index.js:13
+msgid "Advanced"
+msgstr ""
+
+#: src/block/index.js:36
+msgid "Unable to load the product table preview."
+msgstr ""
+
+#: src/block/index.js:176
+msgid "Display a searchable WooCommerce product table with its own settings."
+msgstr ""
+
 #: src/dashboard/Dashboard.js:29
-#: src/dashboard/Single.js:709
+#: src/dashboard/Single.js:1029
 msgid "Shop Page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:30
-#: src/dashboard/Single.js:720
+#: src/dashboard/Single.js:1040
 msgid "Product Search Page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:31
-#: src/dashboard/Single.js:731
+#: src/dashboard/Single.js:1051
 msgid "Product Category Page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:32
-#: src/dashboard/Single.js:742
+#: src/dashboard/Single.js:1062
 msgid "Product Tag Page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:33
-#: src/dashboard/Single.js:753
+#: src/dashboard/Single.js:1073
 msgid "Product Attributes Page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:34
-#: src/dashboard/Single.js:764
+#: src/dashboard/Single.js:1084
 msgid "Product Brand Page"
 msgstr ""
 
@@ -526,7 +548,7 @@ msgid "Some table statuses could not be updated. Try again with the remaining ta
 msgstr ""
 
 #: src/dashboard/Dashboard.js:266
-#: src/dashboard/Single.js:583
+#: src/dashboard/Single.js:903
 msgid "Shortcode copied."
 msgstr ""
 
@@ -574,7 +596,7 @@ msgid "Select all tables on this page"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:432
-#: src/dashboard/Single.js:645
+#: src/dashboard/Single.js:965
 msgid "Table Name"
 msgstr ""
 
@@ -583,14 +605,14 @@ msgid "Status"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:450
-#: src/dashboard/Single.js:652
-#: src/dashboard/Single.js:654
+#: src/dashboard/Single.js:972
+#: src/dashboard/Single.js:974
 msgid "Display In"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:459
 #: src/dashboard/Dashboard.js:622
-#: src/dashboard/Single.js:680
+#: src/dashboard/Single.js:1000
 msgid "Shortcode"
 msgstr ""
 
@@ -614,12 +636,12 @@ msgid "No pages selected"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:659
-#: src/dashboard/Single.js:694
+#: src/dashboard/Single.js:1014
 msgid "Copied"
 msgstr ""
 
 #: src/dashboard/Dashboard.js:663
-#: src/dashboard/Single.js:695
+#: src/dashboard/Single.js:1015
 msgid "Copy shortcode"
 msgstr ""
 
@@ -658,7 +680,7 @@ msgid "Are you sure you want to delete the selected tables? This cannot be undon
 msgstr ""
 
 #: src/dashboard/Dashboard.js:802
-#: src/dashboard/Settings.js:538
+#: src/dashboard/Settings.js:526
 msgid "Cancel"
 msgstr ""
 
@@ -716,184 +738,184 @@ msgstr ""
 msgid "Button text"
 msgstr ""
 
-#: src/dashboard/Settings.js:59
-msgid "Unable to load settings. Reload the page to try again."
-msgstr ""
-
-#: src/dashboard/Settings.js:91
-msgid "Settings saved."
-msgstr ""
-
-#: src/dashboard/Settings.js:98
-msgid "Unable to save settings."
-msgstr ""
-
-#: src/dashboard/Settings.js:144
+#: src/dashboard/Settings.js:67
 msgid "Add to Cart"
 msgstr ""
 
-#: src/dashboard/Settings.js:145
-msgid "Customize purchase controls for shortcode and shop page tables."
+#: src/dashboard/Settings.js:68
+msgid "Customize the table’s purchase controls."
 msgstr ""
 
-#: src/dashboard/Settings.js:153
+#: src/dashboard/Settings.js:76
 msgid "Add to Cart Text"
 msgstr ""
 
-#: src/dashboard/Settings.js:163
+#: src/dashboard/Settings.js:83
 msgid "Multiple Add to Cart Text (Singular)"
 msgstr ""
 
-#: src/dashboard/Settings.js:167
-#: src/dashboard/Settings.js:183
+#: src/dashboard/Settings.js:87
+#: src/dashboard/Settings.js:101
 msgid "Use {items} for quantity and {total} for the selected products’ total."
 msgstr ""
 
-#: src/dashboard/Settings.js:179
+#: src/dashboard/Settings.js:97
 msgid "Multiple Add to Cart Text (Plural)"
 msgstr ""
 
-#: src/dashboard/Settings.js:195
+#: src/dashboard/Settings.js:111
 msgid "Add to Cart Location"
 msgstr ""
 
-#: src/dashboard/Settings.js:199
+#: src/dashboard/Settings.js:112
 msgid "Position of the button for adding selected products."
 msgstr ""
 
-#: src/dashboard/Settings.js:208
+#: src/dashboard/Settings.js:121
 msgid "Above Table"
 msgstr ""
 
-#: src/dashboard/Settings.js:215
+#: src/dashboard/Settings.js:125
 msgid "Below Table"
 msgstr ""
 
-#: src/dashboard/Settings.js:222
+#: src/dashboard/Settings.js:129
 msgid "Above & Below Table"
 msgstr ""
 
-#: src/dashboard/Settings.js:231
+#: src/dashboard/Settings.js:138
 msgid "Table Content"
 msgstr ""
 
-#: src/dashboard/Settings.js:232
+#: src/dashboard/Settings.js:139
 msgid "Control table headings, product visibility, and content defaults."
 msgstr ""
 
-#: src/dashboard/Settings.js:239
+#: src/dashboard/Settings.js:146
 msgid "Hide table heading"
 msgstr ""
 
-#: src/dashboard/Settings.js:243
+#: src/dashboard/Settings.js:150
 msgid "Show sticky header"
 msgstr ""
 
-#: src/dashboard/Settings.js:247
+#: src/dashboard/Settings.js:154
 msgid "Show table heading in bottom"
 msgstr ""
 
-#: src/dashboard/Settings.js:254
+#: src/dashboard/Settings.js:158
 msgid "Show hidden products"
 msgstr ""
 
-#: src/dashboard/Settings.js:258
+#: src/dashboard/Settings.js:162
 msgid "Select all products form the table header"
 msgstr ""
 
-#: src/dashboard/Settings.js:265
+#: src/dashboard/Settings.js:169
 msgid "Show Search box in table"
 msgstr ""
 
-#: src/dashboard/Settings.js:273
+#: src/dashboard/Settings.js:174
 msgid "Pagination type"
 msgstr ""
 
-#: src/dashboard/Settings.js:281
+#: src/dashboard/Settings.js:179
 msgid "Default Pagination"
 msgstr ""
 
-#: src/dashboard/Settings.js:288
+#: src/dashboard/Settings.js:186
 msgid "Infinite Scroll"
 msgstr ""
 
-#: src/dashboard/Settings.js:301
+#: src/dashboard/Settings.js:197
 msgid "Date format"
 msgstr ""
 
-#: src/dashboard/Settings.js:306
+#: src/dashboard/Settings.js:202
 msgid "WooCommerce default"
 msgstr ""
 
-#: src/dashboard/Settings.js:322
+#: src/dashboard/Settings.js:218
 msgid "Custom date format"
 msgstr ""
 
-#: src/dashboard/Settings.js:332
+#: src/dashboard/Settings.js:228
 msgid "Enter a PHP date format such as Y-m-d."
 msgstr ""
 
-#: src/dashboard/Settings.js:341
+#: src/dashboard/Settings.js:237
 msgid "PHP date format reference"
 msgstr ""
 
-#: src/dashboard/Settings.js:353
+#: src/dashboard/Settings.js:249
 msgid "Empty results heading"
 msgstr ""
 
-#: src/dashboard/Settings.js:365
+#: src/dashboard/Settings.js:261
 msgid "Empty results message"
 msgstr ""
 
-#: src/dashboard/Settings.js:376
+#: src/dashboard/Settings.js:272
 msgid "Table Color"
 msgstr ""
 
-#: src/dashboard/Settings.js:380
+#: src/dashboard/Settings.js:276
 msgid "Table color palette"
 msgstr ""
 
-#: src/dashboard/Settings.js:459
+#: src/dashboard/Settings.js:364
+msgid "Unable to load settings. Reload the page to try again."
+msgstr ""
+
+#: src/dashboard/Settings.js:396
+msgid "Settings saved."
+msgstr ""
+
+#: src/dashboard/Settings.js:403
+msgid "Unable to save settings."
+msgstr ""
+
+#: src/dashboard/Settings.js:440
 msgid "Caching"
 msgstr ""
 
-#: src/dashboard/Settings.js:460
+#: src/dashboard/Settings.js:441
 msgid "Configure caching."
 msgstr ""
 
-#: src/dashboard/Settings.js:467
+#: src/dashboard/Settings.js:448
 msgid "Enable Caching"
 msgstr ""
 
-#: src/dashboard/Settings.js:472
+#: src/dashboard/Settings.js:460
 msgid "Cache Duration (Hours)"
 msgstr ""
 
-#: src/dashboard/Settings.js:483
+#: src/dashboard/Settings.js:471
 msgid "Data Remove"
 msgstr ""
 
-#: src/dashboard/Settings.js:487
+#: src/dashboard/Settings.js:475
 msgid "Permanently delete all Well Product Table settings and data when deleting the plugin"
 msgstr ""
 
-#: src/dashboard/Settings.js:491
+#: src/dashboard/Settings.js:479
 msgid "Unchecked by default. Applies only when the plugin is deleted, not when it is deactivated."
 msgstr ""
 
-#: src/dashboard/Settings.js:518
+#: src/dashboard/Settings.js:506
 msgid "Save Settings"
 msgstr ""
 
-#: src/dashboard/Settings.js:524
+#: src/dashboard/Settings.js:512
 msgid "Enable data removal?"
 msgstr ""
 
-#: src/dashboard/Settings.js:529
+#: src/dashboard/Settings.js:517
 msgid "If you save this setting and later delete the plugin in WordPress, all saved product tables and plugin settings will be permanently deleted."
 msgstr ""
 
-#: src/dashboard/Settings.js:548
+#: src/dashboard/Settings.js:536
 msgid "Enable data removal"
 msgstr ""
 
@@ -905,293 +927,289 @@ msgstr ""
 msgid "Product Visibility"
 msgstr ""
 
-#: src/dashboard/Single.js:169
+#: src/dashboard/Single.js:175
 msgid "Search and select products…"
 msgstr ""
 
-#: src/dashboard/Single.js:174
+#: src/dashboard/Single.js:180
 msgid "Search and select categories…"
 msgstr ""
 
-#: src/dashboard/Single.js:179
+#: src/dashboard/Single.js:185
 msgid "Search and select tags…"
 msgstr ""
 
-#: src/dashboard/Single.js:183
+#: src/dashboard/Single.js:189
 msgid "Search and select brands…"
 msgstr ""
 
-#: src/dashboard/Single.js:222
+#: src/dashboard/Single.js:228
 msgid "Options could not be loaded. Change the search text to try again."
 msgstr ""
 
 #. translators: 1: field name, 2: new position, 3: number of fields.
-#: src/dashboard/Single.js:262
+#: src/dashboard/Single.js:268
 #, js-format
 msgid "%1$s moved to position %2$d of %3$d."
 msgstr ""
 
 #. translators: %s: column or filter name.
-#: src/dashboard/Single.js:300
+#: src/dashboard/Single.js:306
 #, js-format
 msgid "Reorder %s"
 msgstr ""
 
-#: src/dashboard/Single.js:305
+#: src/dashboard/Single.js:311
 msgid "Move earlier"
 msgstr ""
 
-#: src/dashboard/Single.js:314
+#: src/dashboard/Single.js:320
 msgid "Move later"
 msgstr ""
 
 #. translators: %s: column or filter name.
-#: src/dashboard/Single.js:326
+#: src/dashboard/Single.js:332
 #, js-format
 msgid "Title for %s"
 msgstr ""
 
 #. translators: %s: column or filter name.
-#: src/dashboard/Single.js:346
+#: src/dashboard/Single.js:352
 #, js-format
 msgid "Remove %s"
 msgstr ""
 
-#: src/dashboard/Single.js:364
+#: src/dashboard/Single.js:370
 msgid "Add a column or filter"
 msgstr ""
 
-#: src/dashboard/Single.js:389
+#: src/dashboard/Single.js:395
 msgid "Add"
 msgstr ""
 
-#: src/dashboard/Single.js:454
-msgid "The saved table settings are invalid."
-msgstr ""
-
-#: src/dashboard/Single.js:484
-msgid "Unable to load the table."
-msgstr ""
-
-#: src/dashboard/Single.js:505
-msgid "Please enter a table name."
-msgstr ""
-
-#: src/dashboard/Single.js:543
-msgid "Table updated successfully."
-msgstr ""
-
-#: src/dashboard/Single.js:544
-msgid "Table created successfully."
-msgstr ""
-
-#: src/dashboard/Single.js:551
-msgid "Unable to save table."
-msgstr ""
-
-#: src/dashboard/Single.js:565
-#: src/dashboard/Single.js:1019
-msgid "Published"
-msgstr ""
-
-#: src/dashboard/Single.js:566
-msgid "Draft"
-msgstr ""
-
-#: src/dashboard/Single.js:567
-msgid "Pending review"
-msgstr ""
-
-#: src/dashboard/Single.js:568
-msgid "Private"
-msgstr ""
-
-#: src/dashboard/Single.js:569
-msgid "Scheduled"
-msgstr ""
-
-#: src/dashboard/Single.js:573
-msgid "Unsaved"
-msgstr ""
-
-#: src/dashboard/Single.js:577
-msgid "Available after saving"
-msgstr ""
-
-#: src/dashboard/Single.js:607
-msgid "Retry"
-msgstr ""
-
-#: src/dashboard/Single.js:631
-msgid "Success:"
-msgstr ""
-
-#: src/dashboard/Single.js:632
-msgid "Error:"
-msgstr ""
-
-#: src/dashboard/Single.js:660
-msgid "Display Using Shortcode"
-msgstr ""
-
-#: src/dashboard/Single.js:667
-msgid "Display on Specific Template (Like: Shop, Archive, Tag etc.)"
-msgstr ""
-
-#: src/dashboard/Single.js:778
+#: src/dashboard/Single.js:420
 msgid "Product Filter"
 msgstr ""
 
-#: src/dashboard/Single.js:782
+#: src/dashboard/Single.js:423
 msgid "Product Query"
 msgstr ""
 
-#: src/dashboard/Single.js:793
+#: src/dashboard/Single.js:429
 msgid "All Products"
 msgstr ""
 
-#: src/dashboard/Single.js:800
+#: src/dashboard/Single.js:436
 msgid "Specific Categories"
 msgstr ""
 
-#: src/dashboard/Single.js:807
+#: src/dashboard/Single.js:443
 msgid "Specific Tags"
 msgstr ""
 
-#: src/dashboard/Single.js:814
+#: src/dashboard/Single.js:450
 msgid "Specific Products"
 msgstr ""
 
-#: src/dashboard/Single.js:821
+#: src/dashboard/Single.js:457
 msgid "Specific Brands"
 msgstr ""
 
-#: src/dashboard/Single.js:832
+#: src/dashboard/Single.js:469
 msgid "Select items"
 msgstr ""
 
-#: src/dashboard/Single.js:861
+#: src/dashboard/Single.js:496
 msgid "Exclude Specific Products"
 msgstr ""
 
-#: src/dashboard/Single.js:874
+#: src/dashboard/Single.js:510
 msgid "Exclude Categories"
 msgstr ""
 
-#: src/dashboard/Single.js:889
+#: src/dashboard/Single.js:525
 msgid "Column"
 msgstr ""
 
-#: src/dashboard/Single.js:893
+#: src/dashboard/Single.js:529
 msgid "Choose a Column"
 msgstr ""
 
-#: src/dashboard/Single.js:900
+#: src/dashboard/Single.js:533
 msgid "Others"
 msgstr ""
 
-#: src/dashboard/Single.js:907
+#: src/dashboard/Single.js:538
 msgid "Enable Quantity Selector"
 msgstr ""
 
-#: src/dashboard/Single.js:915
+#: src/dashboard/Single.js:543
 msgid "Variation Display Style"
 msgstr ""
 
-#: src/dashboard/Single.js:923
+#: src/dashboard/Single.js:548
 msgid "Read more link to product page"
 msgstr ""
 
-#: src/dashboard/Single.js:930
+#: src/dashboard/Single.js:555
 msgid "Display variations as dropdown"
 msgstr ""
 
-#: src/dashboard/Single.js:937
+#: src/dashboard/Single.js:562
 msgid "Display variations as separate rows"
 msgstr ""
 
-#: src/dashboard/Single.js:948
-msgid "Products per page"
-msgstr ""
-
-#: src/dashboard/Single.js:960
+#: src/dashboard/Single.js:582
 msgid "Search Filters"
 msgstr ""
 
-#: src/dashboard/Single.js:961
+#: src/dashboard/Single.js:583
 msgid "Choose the filters to show above the table."
 msgstr ""
 
-#: src/dashboard/Single.js:1000
+#: src/dashboard/Single.js:621
 msgid "Sort By"
 msgstr ""
 
-#: src/dashboard/Single.js:1004
+#: src/dashboard/Single.js:625
 msgid "Default WooCommerce"
 msgstr ""
 
-#: src/dashboard/Single.js:1026
+#: src/dashboard/Single.js:640
+#: src/dashboard/Single.js:885
+msgid "Published"
+msgstr ""
+
+#: src/dashboard/Single.js:644
 msgid "Modified"
 msgstr ""
 
-#: src/dashboard/Single.js:1033
+#: src/dashboard/Single.js:648
 msgid "Sales"
 msgstr ""
 
-#: src/dashboard/Single.js:1037
+#: src/dashboard/Single.js:652
 msgid "Rating"
 msgstr ""
 
-#: src/dashboard/Single.js:1041
+#: src/dashboard/Single.js:656
 msgid "Random"
 msgstr ""
 
-#: src/dashboard/Single.js:1054
+#: src/dashboard/Single.js:669
 msgid "Sort Direction"
 msgstr ""
 
-#: src/dashboard/Single.js:1061
+#: src/dashboard/Single.js:673
 msgid "Automatic"
 msgstr ""
 
-#: src/dashboard/Single.js:1068
+#: src/dashboard/Single.js:677
 msgid "Ascending"
 msgstr ""
 
-#: src/dashboard/Single.js:1075
+#: src/dashboard/Single.js:681
 msgid "Descending"
 msgstr ""
 
-#: src/dashboard/Single.js:1089
+#: src/dashboard/Single.js:690
 msgid "Content"
 msgstr ""
 
-#: src/dashboard/Single.js:1090
+#: src/dashboard/Single.js:691
 msgid "Set the length of product titles and descriptions."
 msgstr ""
 
-#: src/dashboard/Single.js:1098
+#: src/dashboard/Single.js:699
 msgid "Title Length (Words)"
 msgstr ""
 
-#: src/dashboard/Single.js:1102
+#: src/dashboard/Single.js:700
 msgid "Enter 0 to show the full title."
 msgstr ""
 
-#: src/dashboard/Single.js:1116
+#: src/dashboard/Single.js:712
 msgid "Description Length (Words)"
 msgstr ""
 
+#: src/dashboard/Single.js:774
+msgid "The saved table settings are invalid."
+msgstr ""
+
+#: src/dashboard/Single.js:804
+msgid "Unable to load the table."
+msgstr ""
+
+#: src/dashboard/Single.js:825
+msgid "Please enter a table name."
+msgstr ""
+
+#: src/dashboard/Single.js:863
+msgid "Table updated successfully."
+msgstr ""
+
+#: src/dashboard/Single.js:864
+msgid "Table created successfully."
+msgstr ""
+
+#: src/dashboard/Single.js:871
+msgid "Unable to save table."
+msgstr ""
+
+#: src/dashboard/Single.js:886
+msgid "Draft"
+msgstr ""
+
+#: src/dashboard/Single.js:887
+msgid "Pending review"
+msgstr ""
+
+#: src/dashboard/Single.js:888
+msgid "Private"
+msgstr ""
+
+#: src/dashboard/Single.js:889
+msgid "Scheduled"
+msgstr ""
+
+#: src/dashboard/Single.js:893
+msgid "Unsaved"
+msgstr ""
+
+#: src/dashboard/Single.js:897
+msgid "Available after saving"
+msgstr ""
+
+#: src/dashboard/Single.js:927
+msgid "Retry"
+msgstr ""
+
+#: src/dashboard/Single.js:951
+msgid "Success:"
+msgstr ""
+
+#: src/dashboard/Single.js:952
+msgid "Error:"
+msgstr ""
+
+#: src/dashboard/Single.js:980
+msgid "Display Using Shortcode"
+msgstr ""
+
+#: src/dashboard/Single.js:987
+msgid "Display on Specific Template (Like: Shop, Archive, Tag etc.)"
+msgstr ""
+
 #. translators: %s: the table's current publication status.
-#: src/dashboard/Single.js:1138
+#: src/dashboard/Single.js:1112
 #, js-format
 msgid "Status: %s"
 msgstr ""
 
-#: src/dashboard/Single.js:1148
+#: src/dashboard/Single.js:1122
 msgid "Save as Draft"
 msgstr ""
 
-#: src/dashboard/Single.js:1157
+#: src/dashboard/Single.js:1131
 msgid "Save & Published"
 msgstr ""

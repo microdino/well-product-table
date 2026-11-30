@@ -87,7 +87,7 @@ const normalizeItems = ( value, options ) => {
 		};
 	} );
 };
-const defaults = {
+export const defaults = {
 	tableName: '',
 	displayIn: 'shortcode',
 	queryType: 'all',
@@ -116,7 +116,13 @@ const defaults = {
 	titleLength: 10,
 };
 
-const QueryPicker = ( { label, type, value = [], onChange } ) => {
+const QueryPicker = ( {
+	label,
+	type,
+	value = [],
+	onChange,
+	queryPath = '/prta/v1/query-options',
+} ) => {
 	const [ search, setSearch ] = useState( '' );
 	const [ options, setOptions ] = useState( [] );
 	const [ labels, setLabels ] = useState( {} );
@@ -126,7 +132,7 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 		const timer = setTimeout( async () => {
 			try {
 				const results = await wp.apiFetch( {
-					path: `/prta/v1/query-options?type=${ type }&search=${ encodeURIComponent(
+					path: `${ queryPath }?type=${ type }&search=${ encodeURIComponent(
 						search
 					) }&include=${ value.join( ',' ) }`,
 				} );
@@ -154,7 +160,7 @@ const QueryPicker = ( { label, type, value = [], onChange } ) => {
 			active = false;
 			clearTimeout( timer );
 		};
-	}, [ type, search, value.join( ',' ) ] );
+	}, [ type, search, queryPath, value.join( ',' ) ] );
 	const tokenFor = ( id ) => `${ labels[ id ] || `#${ id }` } (#${ id })`;
 	const tokenId = ( token ) => {
 		const text = typeof token === 'string' ? token : token.value;
@@ -401,6 +407,320 @@ const Section = ( { title, description, children } ) => (
 		</div>
 		<div className="prta-editor-fields">{ children }</div>
 	</section>
+);
+
+export const TableSettingsFields = ( {
+	settings,
+	set,
+	showProductFilter,
+	queryPath,
+} ) => (
+	<>
+		{ showProductFilter && (
+			<Section title={ __( 'Product Filter', 'well-product-table' ) }>
+				<div className="prta-editor-row">
+					<SelectControl
+						label={ __( 'Product Query', 'well-product-table' ) }
+						value={ settings.queryType }
+						onChange={ ( value ) => set( 'queryType', value ) }
+						options={ [
+							{
+								value: 'all',
+								label: __(
+									'All Products',
+									'well-product-table'
+								),
+							},
+							{
+								value: 'categories',
+								label: __(
+									'Specific Categories',
+									'well-product-table'
+								),
+							},
+							{
+								value: 'tags',
+								label: __(
+									'Specific Tags',
+									'well-product-table'
+								),
+							},
+							{
+								value: 'products',
+								label: __(
+									'Specific Products',
+									'well-product-table'
+								),
+							},
+							{
+								value: 'brands',
+								label: __(
+									'Specific Brands',
+									'well-product-table'
+								),
+							},
+						] }
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+					/>
+					{ settings.queryType !== 'all' && (
+						<QueryPicker
+							queryPath={ queryPath }
+							label={ __( 'Select items', 'well-product-table' ) }
+							type={ settings.queryType }
+							value={
+								settings[
+									`query${
+										settings.queryType[ 0 ].toUpperCase() +
+										settings.queryType.slice( 1 )
+									}`
+								] || []
+							}
+							onChange={ ( value ) =>
+								set(
+									`query${
+										settings.queryType[ 0 ].toUpperCase() +
+										settings.queryType.slice( 1 )
+									}`,
+									value
+								)
+							}
+						/>
+					) }
+				</div>
+				{ settings.queryType !== 'products' && (
+					<div className="prta-editor-row">
+						{ settings.queryType !== 'products' && (
+							<QueryPicker
+								queryPath={ queryPath }
+								label={ __(
+									'Exclude Specific Products',
+									'well-product-table'
+								) }
+								type="products"
+								value={ settings.excludeProducts }
+								onChange={ ( value ) =>
+									set( 'excludeProducts', value )
+								}
+							/>
+						) }
+						{ settings.queryType === 'all' && (
+							<QueryPicker
+								queryPath={ queryPath }
+								label={ __(
+									'Exclude Categories',
+									'well-product-table'
+								) }
+								type="categories"
+								value={ settings.excludeCategories }
+								onChange={ ( value ) =>
+									set( 'excludeCategories', value )
+								}
+							/>
+						) }
+					</div>
+				) }
+			</Section>
+		) }
+		<Section title={ __( 'Column', 'well-product-table' ) }>
+			<DynamicFieldList
+				items={ settings.columns }
+				options={ COLUMN_OPTIONS }
+				placeholder={ __( 'Choose a Column', 'well-product-table' ) }
+				onChange={ ( value ) => set( 'columns', value ) }
+			/>
+		</Section>
+		<Section title={ __( 'Others', 'well-product-table' ) }>
+			<ToggleControl
+				__nextHasNoMarginBottom
+				checked={ settings.quantitySelector }
+				onChange={ ( value ) => set( 'quantitySelector', value ) }
+				label={ __( 'Enable Quantity Selector', 'well-product-table' ) }
+			/>
+			<SelectControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				label={ __( 'Variation Display Style', 'well-product-table' ) }
+				value={ settings.variationStyle }
+				options={ [
+					{
+						value: 'link',
+						label: __(
+							'Read more link to product page',
+							'well-product-table'
+						),
+					},
+					{
+						value: 'dropdown',
+						label: __(
+							'Display variations as dropdown',
+							'well-product-table'
+						),
+					},
+					{
+						value: 'separate',
+						label: __(
+							'Display variations as separate rows',
+							'well-product-table'
+						),
+					},
+				] }
+				onChange={ ( value ) => set( 'variationStyle', value ) }
+			/>
+			<NumberControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				label={ __( 'Products per page', 'well-product-table' ) }
+				value={ settings.productsPerPage }
+				onChange={ ( value ) =>
+					set( 'productsPerPage', Number( value ) )
+				}
+				min={ 1 }
+			/>
+		</Section>
+		<Section
+			title={ __( 'Search Filters', 'well-product-table' ) }
+			description={ __(
+				'Choose the filters to show above the table.',
+				'well-product-table'
+			) }
+		>
+			<div className="prta-search-filter-options">
+				{ FILTER_OPTIONS.map( ( option ) => (
+					<CheckboxControl
+						key={ option.value }
+						label={ option.label }
+						checked={ settings.searchFilters.some(
+							( item ) => item.value === option.value
+						) }
+						onChange={ ( checked ) =>
+							set(
+								'searchFilters',
+								checked
+									? [
+											...settings.searchFilters,
+											makeItem(
+												option.value,
+												FILTER_OPTIONS
+											),
+										]
+									: settings.searchFilters.filter(
+											( item ) =>
+												item.value !== option.value
+										)
+							)
+						}
+						__nextHasNoMarginBottom
+					/>
+				) ) }
+			</div>
+			<div className="prta-editor-row">
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Sort By', 'well-product-table' ) }
+					value={ settings.sortBy }
+					options={ [
+						{
+							label: __(
+								'Default WooCommerce',
+								'well-product-table'
+							),
+							value: 'default',
+						},
+						{
+							label: __( 'ID', 'well-product-table' ),
+							value: 'id',
+						},
+						{
+							label: __( 'Name', 'well-product-table' ),
+							value: 'name',
+						},
+						{
+							label: __( 'Published', 'well-product-table' ),
+							value: 'published',
+						},
+						{
+							label: __( 'Modified', 'well-product-table' ),
+							value: 'modified',
+						},
+						{
+							label: __( 'Sales', 'well-product-table' ),
+							value: 'sales',
+						},
+						{
+							label: __( 'Rating', 'well-product-table' ),
+							value: 'rating',
+						},
+						{
+							label: __( 'Random', 'well-product-table' ),
+							value: 'random',
+						},
+						{
+							label: __( 'Price', 'well-product-table' ),
+							value: 'price',
+						},
+					] }
+					onChange={ ( value ) => set( 'sortBy', value ) }
+				/>
+				<SelectControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+					label={ __( 'Sort Direction', 'well-product-table' ) }
+					value={ settings.sortDirection }
+					options={ [
+						{
+							label: __( 'Automatic', 'well-product-table' ),
+							value: 'automatic',
+						},
+						{
+							label: __( 'Ascending', 'well-product-table' ),
+							value: 'ascending',
+						},
+						{
+							label: __( 'Descending', 'well-product-table' ),
+							value: 'descending',
+						},
+					] }
+					onChange={ ( value ) => set( 'sortDirection', value ) }
+				/>
+			</div>
+		</Section>
+		<Section
+			title={ __( 'Content', 'well-product-table' ) }
+			description={ __(
+				'Set the length of product titles and descriptions.',
+				'well-product-table'
+			) }
+		>
+			<NumberControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				label={ __( 'Title Length (Words)', 'well-product-table' ) }
+				help={ __(
+					'Enter 0 to show the full title.',
+					'well-product-table'
+				) }
+				value={ settings.titleLength }
+				onChange={ ( value ) => set( 'titleLength', Number( value ) ) }
+				min={ 0 }
+				max={ 10000 }
+			/>
+			<NumberControl
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+				label={ __(
+					'Description Length (Words)',
+					'well-product-table'
+				) }
+				value={ settings.descriptionLength }
+				onChange={ ( value ) =>
+					set( 'descriptionLength', Number( value ) )
+				}
+				min={ 0 }
+			/>
+		</Section>
+	</>
 );
 
 const Single = ( { tableId, onTableIdResolved } ) => {
@@ -773,357 +1093,11 @@ const Single = ( { tableId, onTableIdResolved } ) => {
 						</div>
 					) }
 				</Section>
-				{ settings.displayIn === 'shortcode' && (
-					<Section
-						title={ __( 'Product Filter', 'well-product-table' ) }
-					>
-						<div className="prta-editor-row">
-							<SelectControl
-								label={ __(
-									'Product Query',
-									'well-product-table'
-								) }
-								value={ settings.queryType }
-								onChange={ ( value ) =>
-									set( 'queryType', value )
-								}
-								options={ [
-									{
-										value: 'all',
-										label: __(
-											'All Products',
-											'well-product-table'
-										),
-									},
-									{
-										value: 'categories',
-										label: __(
-											'Specific Categories',
-											'well-product-table'
-										),
-									},
-									{
-										value: 'tags',
-										label: __(
-											'Specific Tags',
-											'well-product-table'
-										),
-									},
-									{
-										value: 'products',
-										label: __(
-											'Specific Products',
-											'well-product-table'
-										),
-									},
-									{
-										value: 'brands',
-										label: __(
-											'Specific Brands',
-											'well-product-table'
-										),
-									},
-								] }
-								__next40pxDefaultSize
-								__nextHasNoMarginBottom
-							/>
-							{ settings.queryType !== 'all' && (
-								<QueryPicker
-									label={ __(
-										'Select items',
-										'well-product-table'
-									) }
-									type={ settings.queryType }
-									value={
-										settings[
-											`query${
-												settings.queryType[ 0 ].toUpperCase() +
-												settings.queryType.slice( 1 )
-											}`
-										] || []
-									}
-									onChange={ ( value ) =>
-										set(
-											`query${
-												settings.queryType[ 0 ].toUpperCase() +
-												settings.queryType.slice( 1 )
-											}`,
-											value
-										)
-									}
-								/>
-							) }
-						</div>
-						{ settings.queryType !== 'products' && (
-							<div className="prta-editor-row">
-								{ settings.queryType !== 'products' && (
-									<QueryPicker
-										label={ __(
-											'Exclude Specific Products',
-											'well-product-table'
-										) }
-										type="products"
-										value={ settings.excludeProducts }
-										onChange={ ( value ) =>
-											set( 'excludeProducts', value )
-										}
-									/>
-								) }
-								{ settings.queryType === 'all' && (
-									<QueryPicker
-										label={ __(
-											'Exclude Categories',
-											'well-product-table'
-										) }
-										type="categories"
-										value={ settings.excludeCategories }
-										onChange={ ( value ) =>
-											set( 'excludeCategories', value )
-										}
-									/>
-								) }
-							</div>
-						) }
-					</Section>
-				) }
-				<Section title={ __( 'Column', 'well-product-table' ) }>
-					<DynamicFieldList
-						items={ settings.columns }
-						options={ COLUMN_OPTIONS }
-						placeholder={ __(
-							'Choose a Column',
-							'well-product-table'
-						) }
-						onChange={ ( value ) => set( 'columns', value ) }
-					/>
-				</Section>
-				<Section title={ __( 'Others', 'well-product-table' ) }>
-					<ToggleControl
-						__nextHasNoMarginBottom
-						checked={ settings.quantitySelector }
-						onChange={ ( value ) =>
-							set( 'quantitySelector', value )
-						}
-						label={ __(
-							'Enable Quantity Selector',
-							'well-product-table'
-						) }
-					/>
-					<SelectControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __(
-							'Variation Display Style',
-							'well-product-table'
-						) }
-						value={ settings.variationStyle }
-						options={ [
-							{
-								value: 'link',
-								label: __(
-									'Read more link to product page',
-									'well-product-table'
-								),
-							},
-							{
-								value: 'dropdown',
-								label: __(
-									'Display variations as dropdown',
-									'well-product-table'
-								),
-							},
-							{
-								value: 'separate',
-								label: __(
-									'Display variations as separate rows',
-									'well-product-table'
-								),
-							},
-						] }
-						onChange={ ( value ) => set( 'variationStyle', value ) }
-					/>
-					<NumberControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __(
-							'Products per page',
-							'well-product-table'
-						) }
-						value={ settings.productsPerPage }
-						onChange={ ( value ) =>
-							set( 'productsPerPage', Number( value ) )
-						}
-						min={ 1 }
-					/>
-				</Section>
-				<Section
-					title={ __( 'Search Filters', 'well-product-table' ) }
-					description={ __(
-						'Choose the filters to show above the table.',
-						'well-product-table'
-					) }
-				>
-					<div className="prta-search-filter-options">
-						{ FILTER_OPTIONS.map( ( option ) => (
-							<CheckboxControl
-								key={ option.value }
-								label={ option.label }
-								checked={ settings.searchFilters.some(
-									( item ) => item.value === option.value
-								) }
-								onChange={ ( checked ) =>
-									set(
-										'searchFilters',
-										checked
-											? [
-													...settings.searchFilters,
-													makeItem(
-														option.value,
-														FILTER_OPTIONS
-													),
-												]
-											: settings.searchFilters.filter(
-													( item ) =>
-														item.value !==
-														option.value
-												)
-									)
-								}
-								__nextHasNoMarginBottom
-							/>
-						) ) }
-					</div>
-					<div className="prta-editor-row">
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __( 'Sort By', 'well-product-table' ) }
-							value={ settings.sortBy }
-							options={ [
-								{
-									label: __(
-										'Default WooCommerce',
-										'well-product-table'
-									),
-									value: 'default',
-								},
-								{
-									label: __( 'ID', 'well-product-table' ),
-									value: 'id',
-								},
-								{
-									label: __( 'Name', 'well-product-table' ),
-									value: 'name',
-								},
-								{
-									label: __(
-										'Published',
-										'well-product-table'
-									),
-									value: 'published',
-								},
-								{
-									label: __(
-										'Modified',
-										'well-product-table'
-									),
-									value: 'modified',
-								},
-								{
-									label: __( 'Sales', 'well-product-table' ),
-									value: 'sales',
-								},
-								{
-									label: __( 'Rating', 'well-product-table' ),
-									value: 'rating',
-								},
-								{
-									label: __( 'Random', 'well-product-table' ),
-									value: 'random',
-								},
-								{
-									label: __( 'Price', 'well-product-table' ),
-									value: 'price',
-								},
-							] }
-							onChange={ ( value ) => set( 'sortBy', value ) }
-						/>
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={ __(
-								'Sort Direction',
-								'well-product-table'
-							) }
-							value={ settings.sortDirection }
-							options={ [
-								{
-									label: __(
-										'Automatic',
-										'well-product-table'
-									),
-									value: 'automatic',
-								},
-								{
-									label: __(
-										'Ascending',
-										'well-product-table'
-									),
-									value: 'ascending',
-								},
-								{
-									label: __(
-										'Descending',
-										'well-product-table'
-									),
-									value: 'descending',
-								},
-							] }
-							onChange={ ( value ) =>
-								set( 'sortDirection', value )
-							}
-						/>
-					</div>
-				</Section>
-				<Section
-					title={ __( 'Content', 'well-product-table' ) }
-					description={ __(
-						'Set the length of product titles and descriptions.',
-						'well-product-table'
-					) }
-				>
-					<NumberControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __(
-							'Title Length (Words)',
-							'well-product-table'
-						) }
-						help={ __(
-							'Enter 0 to show the full title.',
-							'well-product-table'
-						) }
-						value={ settings.titleLength }
-						onChange={ ( value ) =>
-							set( 'titleLength', Number( value ) )
-						}
-						min={ 0 }
-						max={ 10000 }
-					/>
-					<NumberControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __(
-							'Description Length (Words)',
-							'well-product-table'
-						) }
-						value={ settings.descriptionLength }
-						onChange={ ( value ) =>
-							set( 'descriptionLength', Number( value ) )
-						}
-						min={ 0 }
-					/>
-				</Section>
+				<TableSettingsFields
+					settings={ settings }
+					set={ set }
+					showProductFilter={ settings.displayIn === 'shortcode' }
+				/>
 			</CardBody>
 			<CardFooter className="prta-editor-save-bar">
 				<div className="prta-editor-save-actions">

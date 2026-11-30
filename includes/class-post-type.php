@@ -78,6 +78,19 @@ class PostType {
                 ['status' => 400],
             );
         }
+        $clean = self::validate_settings($settings);
+        if (is_wp_error($clean)) {
+            return $clean;
+        }
+        $post->post_content = wp_json_encode((object) $clean);
+        if (isset($post->post_title)) {
+            $post->post_title = sanitize_text_field($post->post_title);
+        }
+        return $post;
+    }
+
+    /** Validate the settings shared by saved tables and individual blocks. */
+    public static function validate_settings($settings) {
         $clean = [];
         $enums = [
             'displayIn' => ['shortcode', 'shop'],
@@ -268,11 +281,7 @@ class PostType {
         ) {
             $clean['tableName'] = sanitize_text_field($settings['tableName']);
         }
-        $post->post_content = wp_json_encode((object) $clean);
-        if (isset($post->post_title)) {
-            $post->post_title = sanitize_text_field($post->post_title);
-        }
-        return $post;
+        return $clean;
     }
 
     /**

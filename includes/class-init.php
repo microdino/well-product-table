@@ -27,7 +27,7 @@ class Init {
 
     /** Register searchable product and taxonomy choices for the table editor. */
     public function register_query_options_route() {
-        register_rest_route('prta/v1', '/query-options', [
+        $route = [
             'methods' => 'GET',
             'args' => [
                 'type' => [
@@ -147,7 +147,12 @@ class Init {
                 }
                 return array_values($options);
             },
-        ]);
+        ];
+        register_rest_route('prta/v1', '/query-options', $route);
+        $route['permission_callback'] = function () {
+            return current_user_can('edit_posts') || current_user_can('edit_pages');
+        };
+        register_rest_route('prta/v1', '/block-query-options', $route);
     }
 
     /**

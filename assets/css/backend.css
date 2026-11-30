@@ -472,3 +472,50 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+
+.prta-block-preview {
+	min-inline-size: 0;
+}
+
+.prta-block-preview .prta-block-preview-spinner {
+	display: block;
+	margin: 16px auto;
+}
+
+.prta-block-sidebar .prta-editor-section,
+.prta-block-sidebar .prta-editor-row {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+.prta-block-sidebar .prta-search-filter-options {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.prta-block-sidebar .prta-dynamic-fields {
+	padding: 8px;
+}
+
+.prta-block-sidebar .prta-dynamic-field {
+	grid-template-columns: 32px minmax(0, 1fr) 32px;
+	gap: 4px;
+	padding-inline: 4px;
+}
+
+.prta-block-sidebar .prta-dynamic-field code {
+	display: none;
+}
+
+.prta-block-settings-tabs .components-tab-panel__tabs {
+	border-block-end: 1px solid #ddd;
+	margin-block-end: 12px;
+}
+
+.prta-block-settings-tabs .components-tab-panel__tabs-item {
+	flex: 1 1 0;
+	justify-content: center;
+	min-inline-size: 0;
+	padding-inline: 6px;
+	text-align: center;
+	white-space: normal;
+}

@@ -15,6 +15,12 @@ function do_action($hook) {
     $GLOBALS['actions'][] = $hook;
 }
 function is_rtl() { return false; }
+function wp_register_style() {}
+function wp_register_script() {}
+function register_block_type($path, $args) {
+    $metadata = json_decode(file_get_contents($path), true);
+    $GLOBALS['registered_blocks'][$metadata['name']] = $args;
+}
 function wp_enqueue_style($handle) {
     $GLOBALS['styles'][] = $handle;
 }
@@ -38,8 +44,10 @@ function add_shortcode() {}
 function register_rest_route($namespace, $path, $route) {
     $GLOBALS['routes'][$namespace . $path] = $route;
 }
-function current_user_can() {
-    return $GLOBALS['can_manage_options'] ?? true;
+function current_user_can($capability = 'manage_options') {
+    return 'manage_options' === $capability
+        ? ($GLOBALS['can_manage_options'] ?? true)
+        : ($GLOBALS['can_edit_content'] ?? false);
 }
 function __($text) {
     return $text;
@@ -175,6 +183,12 @@ function is_search() {
 }
 function is_tax() {
     return false;
+}
+function taxonomy_exists($taxonomy) {
+    return 'pa_color' === $taxonomy;
+}
+function get_terms() {
+    return [(object) ['slug' => 'blue', 'name' => 'Blue']];
 }
 function wc_price($value) {
     return '$' . number_format($value, 2);
@@ -518,8 +532,7 @@ $xpath = new DOMXPath($document);
 check(
     $xpath->query('//input[@type="search"][@id]')->length === 1 &&
         $xpath->query('//label[@for="prta-7-1-search"]')->length === 1 &&
-        $xpath->query('//input[@id="prta-7-1-search"][@aria-describedby="prta-7-1-filter-hint"]')->length === 1 &&
-        $xpath->query('//*[@id="prta-7-1-filter-hint"]')->length === 1,
+        $xpath->query('//*[@id="prta-7-1-filter-hint"]')->length === 0,
     'Search input label',
 );
 require __DIR__ . '/../includes/class-init.php';
@@ -582,5 +595,74 @@ check(
         strpos($html, 'data-prta-palette="classic"') !== false &&
         strpos($html, '--prta-accent:#a52341;') === false,
     'Presets keep custom colors saved without applying them',
+);
+$shortcode->register_block();
+$render_block = $registered_blocks['well-product-table/product-table']['render_callback'];
+$init->register_query_options_route();
+$can_manage_options = false;
+$can_edit_content = true;
+check(
+    $routes['prta/v1/block-query-options']['permission_callback']() &&
+        !$routes['prta/v1/query-options']['permission_callback'](),
+    'Block editors can look up products without access to the plugin dashboard',
+);
+$can_edit_content = false;
+check(!$routes['prta/v1/block-query-options']['permission_callback'](), 'Product lookups require editing capability');
+$preview_shortcode = new PRTA\Includes\Shortcode();
+$preview_shortcode->register_block_preview_route();
+$preview_route = $routes['prta/v1/block-preview'];
+check(!$preview_route['permission_callback'](), 'Table previews require editing capability');
+$can_edit_content = true;
+check($preview_route['permission_callback'](), 'Block editors can preview product tables');
+$can_edit_content = false;
+$assets_before_preview = $styles;
+$preview = $preview_route['callback'](new TestRequest('POST', [
+    'instance' => 'editor-1',
+    'tableSettings' => ['columns' => ['total'], 'queryType' => 'products', 'queryProducts' => [8]],
+    'globalSettings' => ['tableColorPalette' => 'plum'],
+]));
+check(
+    strpos($preview['html'], 'data-prta-source="preview_editor-1"') !== false &&
+        strpos($preview['html'], 'data-prta-palette="plum" inert') !== false &&
+        strpos($preview['html'], '<bdi class="prta-line-total"') !== false &&
+        $last_query['include'] === [8] && $last_query['limit'] === 5 &&
+        $styles === $assets_before_preview,
+    'Editor preview renders styled, read-only product rows without storefront side effects',
+);
+$can_manage_options = true;
+$settings_route['callback'](new TestRequest('POST', [
+    'showSearchBox' => false,
+    'productsPerPage' => 50,
+    'tableColorPalette' => 'forest',
+    'enableCaching' => true,
+    'deleteDataOnUninstall' => true,
+]));
+$_GET = ['prta_block_1_search' => 'boots', 'prta_block_2_search' => 'hats'];
+$transients_before_block = $transients;
+$block_html = $render_block([
+    'tableSettings' => ['columns' => ['total'], 'queryType' => 'products', 'queryProducts' => [8]],
+    'globalSettings' => ['showSearchBox' => true, 'productsPerPage' => 12, 'tableColorPalette' => 'ocean'],
+]);
+check(
+    strpos($block_html, 'data-prta-source="block_1"') !== false &&
+        strpos($block_html, 'data-prta-palette="ocean"') !== false &&
+        strpos($block_html, 'name="prta_block_1_search"') !== false &&
+        strpos($block_html, 'name="prta_block_1_filter_tax_pa_color"') !== false &&
+        $last_query['include'] === [8] && $last_query['s'] === 'boots' &&
+        $last_query['limit'] === 12 && $transients === $transients_before_block,
+    'Block query, pagination, search, palette and caching are independent of plugin settings',
+);
+$block_html = $render_block(['tableSettings' => ['columns' => ['total']]]);
+check(
+    strpos($block_html, 'data-prta-source="block_2"') !== false &&
+        strpos($block_html, 'data-prta-palette="classic"') !== false &&
+        $last_query['s'] === 'hats' && $last_query['limit'] === 20,
+    'Multiple blocks have separate filters and independent defaults',
+);
+$html = $shortcode->register_shortcode_callback(['id' => 8]);
+check(
+    strpos($html, 'data-prta-palette="forest"') !== false &&
+        strpos($html, 'type="search"') === false,
+    'Shortcodes still use the plugin settings',
 );
 echo "Smoke tests passed: settings, invalid input, table save, missing table, empty results, labels, responsive and focus rules, feature interactions.\n";
